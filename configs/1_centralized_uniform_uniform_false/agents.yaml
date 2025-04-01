@@ -166,7 +166,7 @@ sfh:
                                                 #   - 55: radiator-heating systems
 
     fcast:
-      method: naive                           # forecasting method
+      method: perfect                           # forecasting method
                                                 # options:
                                                 #   - perfect:  perfect knowledge of the future
                                                 #   - naive:    today will be the same as last day with offset t
@@ -260,7 +260,7 @@ sfh:
                                                 # unit: °C
 
     fcast:
-      method: average                           # forecasting method
+      method: perfect                           # forecasting method
                                                 # options:
                                                 #   - perfect:  perfect knowledge of the future
                                                 #   - naive:    today will be the same as last day with offset t
@@ -374,7 +374,7 @@ sfh:
       controllable: [false, false]               # can the pv inverter be controlled? true or false
 
     fcast:
-      method: naive                           # forecasting method
+      method: perfect                           # forecasting method
                                                 # options:
                                                 #   - perfect:  perfect knowledge of the future
                                                 #   - naive:    today will be the same as last day with offset t
@@ -477,7 +477,7 @@ sfh:
       controllable: [false, false]                # can the wind inverter be controlled? true or false
 
     fcast:
-      method: weather                           # forecasting method
+      method: perfect                           # forecasting method
                                                 # options:
                                                 #   - perfect:  perfect knowledge of the future
                                                 #   - naive:    today will be the same as last day with offset t
@@ -577,7 +577,7 @@ sfh:
       controllable: [false, false]              # can the generator be controlled? (can power be decreased?)
 
     fcast:
-      method: average                           # forecasting method
+      method: perfect                           # forecasting method
                                                 # options:
                                                 #   - perfect:  perfect knowledge of the future
                                                 #   - naive:    today will be the same as last day with offset t
@@ -675,7 +675,7 @@ sfh:
 
 
     fcast:
-      method: naive                           # forecasting method
+      method: perfect                           # forecasting method
                                                 # options:
                                                 #   - perfect:  perfect knowledge of the future
                                                 #   - naive:    today will be the same as last day with offset t
@@ -850,7 +850,7 @@ sfh:
       capacity: [1]                             # relative capacity
                                                 # unit: Wh/(kWh/a) --> based on first inflexible_load
 
-      efficiency: [0.95]                        # one way charging efficiency of the battery
+      efficiency: [0.9]                         # one way charging efficiency of the battery
 
       soc: [0.1]                                # initial soc of the battery (0-1)
 
@@ -860,7 +860,7 @@ sfh:
 
   ################################ heat storage ####################################
   heat-storage:
-    share: 1                                  # share of agents with heat storage (if share_dependent_on applies)
+    share: 1                                    # share of agents with heat storage (if share_dependent_on applies)
                                                 # unit: 1 [0, 1]
 
     share_dependent_on: ["hp"]                  # does the share of storage depend on the existence of other devices?
@@ -886,7 +886,7 @@ sfh:
 
       efficiency: [0.95]                        # charging and discharging efficiency
 
-      soc: [0.5]                                # initial soc
+      soc: [0.1]                                # initial soc
 
   ################################ energy management system (EMS) ################################
   ems:
@@ -911,13 +911,13 @@ sfh:
                                                 # note: measure to reduce overall simulation time
 
       fbc:                                      # forecast-based controller parameters (acts into the future)
-        method: optimization                    # options:
+        method: None                            # options:
                                                 #   - None: no controller used for future time steps
                                                 #   - optimization: model predictive controller
                                                 #   - rb: rule-based controller (not implemented yet)
                                                 #   - rl: reinforcement learning controller (not implemented yet)
 
-        horizon: 86_400                         # control horizon
+        horizon: 115_200                        # control horizon
                                                 # unit: s
                                                 # note: cannot exceed forecast horizon
 
@@ -936,7 +936,7 @@ sfh:
                                                 # note: measure to reduce overall simulation time
 
     market:                                     # market parameters
-      strategy: linear                          # market agent trading strategy
+      strategy: retailer                        # market agent trading strategy
                                                 # options:
                                                 #   - zi:         zero intelligence, random bid and offer prices
                                                 #                 in market price range
@@ -947,7 +947,7 @@ sfh:
                                                 #                 buy price (default strategy when there is no clearing)
                                                 # note: does not apply for ex-post markets
 
-      horizon: [86_400, 72_000, 57_600, 43_200] # market agent trading horizon
+      horizon: [115_200]                        # market agent trading horizon
                                                 # unit: s
                                                 # note: value is randomly chosen from list
                                                 # note: range is limited by the control horizon
@@ -974,7 +974,7 @@ sfh:
                                                 # unit: days
 
         wholesale:
-          method: naive                         # forecasting method for wholesale market prices
+          method: perfect                       # forecasting method for wholesale market prices
                                                 # options:
                                                 #   - flat:  no meaningful forecasting, flat price assumed
                                                 #   - naive: expected price same as previous day (initialized flat)
@@ -985,7 +985,7 @@ sfh:
                                                 # unit: days
 
         retailer:
-          energy: ['naive', 'naive']            # forecasting method for retailer market prices and quantities
+          energy: ['perfect', 'perfect']        # forecasting method for retailer market prices and quantities
                                                 # options:
                                                 #   - flat:  no meaningful forecasting, flat price assumed
                                                 #   - naive: expected price same as previous day (initialized flat)
@@ -993,26 +993,26 @@ sfh:
                                                 # note: first value is for prices and second for quantities
 
           grid:                                 # forecasting method for grid fees
-            local: naive                        # forecasting method for grid fees
+            local: perfect                        # forecasting method for grid fees
                                                 # options:
                                                 #   - flat:  no meaningful forecasting, flat price assumed
                                                 #   - naive: expected price same as previous day (initialized flat)
                                                 #   - perfect: perfect foresight of market price
 
-            retail: naive                       # forecasting method for retail grid fees
+            retail: perfect                     # forecasting method for retail grid fees
                                                 # options:
                                                 #   - flat:  no meaningful forecasting, flat price assumed
                                                 #   - naive: expected price same as previous day (initialized flat)
                                                 #   - perfect: perfect foresight of market price
                                                 # note: first value is for selling, second for buying
-          levies: naive                         # forecasting method for levies
+          levies: perfect                       # forecasting method for levies
                                                 # options:
                                                 #   - flat:  no meaningful forecasting, flat price assumed
                                                 #   - naive: expected price same as previous day (initialized flat)
                                                 #   - perfect: perfect foresight of market price
                                                 # note: first value is for selling, second for buying
 
-          balancing: ['naive', 'naive']         # forecasting method for balancing market prices and quantities
+          balancing: ['perfect', 'perfect']     # forecasting method for balancing market prices and quantities
                                                 # options:
                                                 #   - flat:  no meaningful forecasting, flat price assumed
                                                 #   - naive: expected price same as previous day (initialized flat)
@@ -1020,7 +1020,7 @@ sfh:
                                                 # note: first value is for prices and second for quantities
 
     fcasts:                                     # forecasting settings for all forecasts
-        horizon: 86_400                         # forecasting horizon
+        horizon: 115_200                        # forecasting horizon
                                                 # unit: s
                                                 # note: applies to all forecasts
 
@@ -1090,7 +1090,7 @@ ctsp:
                                                 # unit: 1 [0, 1]
 
     fcast:
-      method: average                           # forecasting method
+      method: perfect                           # forecasting method
                                                 # options:
                                                 #   - perfect:  perfect knowledge of the future
                                                 #   - naive:    today will be the same as last day with offset t
@@ -1197,7 +1197,7 @@ ctsp:
       controllable: [false, false]               # can the pv inverter be controlled? true or false
 
     fcast:
-      method: average                           # forecasting method
+      method: perfect                           # forecasting method
                                                 # options:
                                                 #   - perfect:  perfect knowledge of the future
                                                 #   - naive:    today will be the same as last day with offset t
@@ -1292,7 +1292,7 @@ ctsp:
       controllable: [false, false]                # can the wind inverter be controlled? true or false
 
     fcast:
-      method: average                           # forecasting method
+      method: perfect                           # forecasting method
                                                 # options:
                                                 #   - perfect:  perfect knowledge of the future
                                                 #   - naive:    today will be the same as last day with offset t
@@ -1384,7 +1384,7 @@ ctsp:
       controllable: [false, false]                # can the generator be controlled? (can power be decreased?)
 
     fcast:
-      method: average                           # forecasting method
+      method: perfect                           # forecasting method
                                                 # options:
                                                 #   - perfect:  perfect knowledge of the future
                                                 #   - naive:    today will be the same as last day with offset t
@@ -1491,7 +1491,7 @@ ctsp:
       v2h: [false, false]                       # vehicle-to-home possible
 
     charging_scheme:
-      method: ["full", "min_soc"]               # charging method for the respective EVs
+      method: ["min_soc", "min_soc"]               # charging method for the respective EVs
                                                 # options:
                                                 #   - full:            charge at full power as soon as EV
                                                 #                      is connected
@@ -1521,12 +1521,12 @@ ctsp:
     fcast:
       method: ev_close                          # EV availability forecasting technique
                                                 # options:
-                                                #   - perfect:  perfect knowledge of the future
-                                                #   - ev_close: perfect knowledge of the current
-                                                #               availability cycle once the vehicle arrives
-                                                #   - random_forest_classifier
+                                                #   - perfect: perfect knowledge of the future
+                                                #   - arrival: perfect knowledge of the current
+                                                #              availability cycle once the vehicle arrives
+                                                #   - rfr:     random forest regressor
 
-      random_forest_classifier:
+      rfr:
         features: ['time']                      # used features in weather file to fit the model
 
   ################################ batteries ####################################
@@ -1549,7 +1549,7 @@ ctsp:
       capacity: [1, 2]                          # relative capacity
                                                 # unit: Wh/(kWh/a) --> based on first inflexible_load
 
-      efficiency: [0.95, 0.95]                  # one way charging efficiency of the battery
+      efficiency: [0.9, 0.9]                  # one way charging efficiency of the battery
                                                 # unit: 1 [0, 1]
 
       soc: [0.1, 0.1]                           # initial soc of the battery
@@ -1582,13 +1582,13 @@ ctsp:
                                                 # note: measure to reduce overall simulation time
 
       fbc:                                      # forecast-based controller parameters (acts into the future)
-        method: optimization                    # options:
+        method: None                            # options:
                                                 #   - None: no controller used for future time steps
                                                 #   - optimization: model predictive controller
                                                 #   - rb: rule-based controller (not implemented yet)
                                                 #   - rl: reinforcement learning controller (not implemented yet)
 
-        horizon: 86_400                         # control horizon
+        horizon: 115_200                         # control horizon
                                                 # unit: s
                                                 # note: cannot exceed forecast horizon
 
@@ -1607,7 +1607,7 @@ ctsp:
                                                 # note: measure to reduce overall simulation time
 
     market:                                     # market parameters
-      strategy: linear                          # market agent trading strategy
+      strategy: retailer                          # market agent trading strategy
                                                 # options:
                                                 #   - zi:         zero intelligence, random bid and offer prices
                                                 #                 in market price range
@@ -1618,7 +1618,7 @@ ctsp:
                                                 #                 buy price (default strategy when there is no clearing)
                                                 # note: does not apply for ex-post markets
 
-      horizon: [86_400, 72_000, 57_600, 43_200] # market agent trading horizon
+      horizon: [115_200]                        # market agent trading horizon
                                                 # unit: s
                                                 # note: value is randomly chosen from list
                                                 # note: range is limited by the control horizon
@@ -1645,7 +1645,7 @@ ctsp:
                                                 # unit: days
 
         wholesale:
-          method: naive                         # forecasting method for wholesale market prices
+          method: perfect                       # forecasting method for wholesale market prices
                                                 # options:
                                                 #   - flat:  no meaningful forecasting, flat price assumed
                                                 #   - naive: expected price same as previous day (initialized flat)
@@ -1656,7 +1656,7 @@ ctsp:
                                                 # unit: days
 
         retailer:
-          energy: ['naive', 'naive']            # forecasting method for retailer market prices and quantities
+          energy: ['perfect', 'perfect']        # forecasting method for retailer market prices and quantities
                                                 # options:
                                                 #   - flat:  no meaningful forecasting, flat price assumed
                                                 #   - naive: expected price same as previous day (initialized flat)
@@ -1664,26 +1664,26 @@ ctsp:
                                                 # note: first value is for prices and second for quantities
 
           grid:                                 # forecasting method for grid fees
-            local: naive                        # forecasting method for grid fees
+            local: perfect                      # forecasting method for grid fees
                                                 # options:
                                                 #   - flat:  no meaningful forecasting, flat price assumed
                                                 #   - naive: expected price same as previous day (initialized flat)
                                                 #   - perfect: perfect foresight of market price
 
-            retail: naive                       # forecasting method for retail grid fees
+            retail: perfect                     # forecasting method for retail grid fees
                                                 # options:
                                                 #   - flat:  no meaningful forecasting, flat price assumed
                                                 #   - naive: expected price same as previous day (initialized flat)
                                                 #   - perfect: perfect foresight of market price
                                                 # note: first value is for selling, second for buying
-          levies: naive                         # forecasting method for levies
+          levies: perfect                       # forecasting method for levies
                                                 # options:
                                                 #   - flat:  no meaningful forecasting, flat price assumed
                                                 #   - naive: expected price same as previous day (initialized flat)
                                                 #   - perfect: perfect foresight of market price
                                                 # note: first value is for selling, second for buying
 
-          balancing: ['naive', 'naive']         # forecasting method for balancing market prices and quantities
+          balancing: ['perfect', 'perfect']     # forecasting method for balancing market prices and quantities
                                                 # options:
                                                 #   - flat:  no meaningful forecasting, flat price assumed
                                                 #   - naive: expected price same as previous day (initialized flat)
@@ -1691,7 +1691,7 @@ ctsp:
                                                 # note: first value is for prices and second for quantities
 
     fcasts:                                     # forecasting settings for all forecasts
-        horizon: 86_400                         # forecasting horizon
+        horizon: 115_200                         # forecasting horizon
                                                 # unit: s
                                                 # note: applies to all forecasts
 
@@ -1764,7 +1764,7 @@ industry:
                                                 # unit: 1 [0, 1]
 
     fcast:
-      method: average                           # forecasting method
+      method: perfect                           # forecasting method
                                                 # options:
                                                 #   - perfect:  perfect knowledge of the future
                                                 #   - naive:    today will be the same as last day with offset t
@@ -1871,7 +1871,7 @@ industry:
       controllable: [false, false]               # can the pv inverter be controlled? true or false
 
     fcast:
-      method: average                           # forecasting method
+      method: perfect                           # forecasting method
                                                 # options:
                                                 #   - perfect:  perfect knowledge of the future
                                                 #   - naive:    today will be the same as last day with offset t
@@ -1967,7 +1967,7 @@ industry:
       controllable: [false, false]                # can the wind inverter be controlled? true or false
 
     fcast:
-      method: average                           # forecasting method
+      method: perfect                           # forecasting method
                                                 # options:
                                                 #   - perfect:  perfect knowledge of the future
                                                 #   - naive:    today will be the same as last day with offset t
@@ -2060,7 +2060,7 @@ industry:
       controllable: [false, false]                # can the generator be controlled? (can power be decreased?)
 
     fcast:
-      method: average                           # forecasting method
+      method: perfect                           # forecasting method
                                                 # options:
                                                 #   - perfect:  perfect knowledge of the future
                                                 #   - naive:    today will be the same as last day with offset t
@@ -2167,7 +2167,7 @@ industry:
       v2h: [false, false]                       # vehicle-to-home possible
 
     charging_scheme:
-      method: ["full", "min_soc"]               # charging method for the respective EVs
+      method: ["min_soc", "min_soc"]               # charging method for the respective EVs
                                                 # options:
                                                 #   - full:            charge at full power as soon as EV
                                                 #                      is connected
@@ -2226,7 +2226,7 @@ industry:
       capacity: [1, 2]                          # relative capacity
                                                 # unit: Wh/(kWh/a) --> based on first inflexible_load
 
-      efficiency: [0.95, 0.95]                  # one way charging efficiency of the battery
+      efficiency: [0.9, 0.9]                  # one way charging efficiency of the battery
                                                 # unit: 1 [0, 1]
 
       soc: [0.1, 0.1]                           # initial soc of the battery
@@ -2259,13 +2259,13 @@ industry:
                                                 # note: measure to reduce overall simulation time
 
       fbc:                                      # forecast-based controller parameters (acts into the future)
-        method: optimization                    # options:
+        method: None                    # options:
                                                 #   - None: no controller used for future time steps
                                                 #   - optimization: model predictive controller
                                                 #   - rb: rule-based controller (not implemented yet)
                                                 #   - rl: reinforcement learning controller (not implemented yet)
 
-        horizon: 86_400                         # control horizon
+        horizon: 115_200                         # control horizon
                                                 # unit: s
                                                 # note: cannot exceed forecast horizon
 
@@ -2284,7 +2284,7 @@ industry:
                                                 # note: measure to reduce overall simulation time
 
     market:                                     # market parameters
-      strategy: linear                          # market agent trading strategy
+      strategy: retailer                          # market agent trading strategy
                                                 # options:
                                                 #   - zi:         zero intelligence, random bid and offer prices
                                                 #                 in market price range
@@ -2295,7 +2295,7 @@ industry:
                                                 #                 buy price (default strategy when there is no clearing)
                                                 # note: does not apply for ex-post markets
 
-      horizon: [86_400, 72_000, 57_600, 43_200] # market agent trading horizon
+      horizon: [115_200] # market agent trading horizon
                                                 # unit: s
                                                 # note: value is randomly chosen from list
                                                 # note: range is limited by the control horizon
@@ -2322,7 +2322,7 @@ industry:
                                                 # unit: days
 
         wholesale:
-          method: naive                         # forecasting method for wholesale market prices
+          method: perfect                         # forecasting method for wholesale market prices
                                                 # options:
                                                 #   - flat:  no meaningful forecasting, flat price assumed
                                                 #   - naive: expected price same as previous day (initialized flat)
@@ -2333,7 +2333,7 @@ industry:
                                                 # unit: days
 
         retailer:
-          energy: ['naive', 'naive']            # forecasting method for retailer market prices and quantities
+          energy: ['perfect', 'perfect']            # forecasting method for retailer market prices and quantities
                                                 # options:
                                                 #   - flat:  no meaningful forecasting, flat price assumed
                                                 #   - naive: expected price same as previous day (initialized flat)
@@ -2341,26 +2341,26 @@ industry:
                                                 # note: first value is for prices and second for quantities
 
           grid:                                 # forecasting method for grid fees
-            local: naive                        # forecasting method for grid fees
+            local: perfect                        # forecasting method for grid fees
                                                 # options:
                                                 #   - flat:  no meaningful forecasting, flat price assumed
                                                 #   - naive: expected price same as previous day (initialized flat)
                                                 #   - perfect: perfect foresight of market price
 
-            retail: naive                       # forecasting method for retail grid fees
+            retail: perfect                       # forecasting method for retail grid fees
                                                 # options:
                                                 #   - flat:  no meaningful forecasting, flat price assumed
                                                 #   - naive: expected price same as previous day (initialized flat)
                                                 #   - perfect: perfect foresight of market price
                                                 # note: first value is for selling, second for buying
-          levies: naive                         # forecasting method for levies
+          levies: perfect                         # forecasting method for levies
                                                 # options:
                                                 #   - flat:  no meaningful forecasting, flat price assumed
                                                 #   - naive: expected price same as previous day (initialized flat)
                                                 #   - perfect: perfect foresight of market price
                                                 # note: first value is for selling, second for buying
 
-          balancing: ['naive', 'naive']         # forecasting method for balancing market prices and quantities
+          balancing: ['perfect', 'perfect']         # forecasting method for balancing market prices and quantities
                                                 # options:
                                                 #   - flat:  no meaningful forecasting, flat price assumed
                                                 #   - naive: expected price same as previous day (initialized flat)
@@ -2368,7 +2368,7 @@ industry:
                                                 # note: first value is for prices and second for quantities
 
     fcasts:                                     # forecasting settings for all forecasts
-        horizon: 86_400                         # forecasting horizon
+        horizon: 115_200                         # forecasting horizon
                                                 # unit: s
                                                 # note: applies to all forecasts
 
@@ -2436,7 +2436,7 @@ producer:
         controllable: [false, false, false]       # can the pv inverter be controlled? true or false
 
       fcast:
-        method: average                           # forecasting method
+        method: perfect                           # forecasting method
                                                   # options:
                                                   #   - perfect:  perfect knowledge of the future
                                                   #   - naive:    today will be the same as last day with offset t
@@ -2521,14 +2521,14 @@ producer:
         capacity: [1]                           # relative capacity
                                                 # unit: kWh/kWp --> based on first pv power
 
-        efficiency: [0.95]                      # one way charging efficiency of the battery
+        efficiency: [0.9]                      # one way charging efficiency of the battery
 
         soc: [0.1]                              # initial soc of the battery
                                                 # unit: 1 [0, 1]
 
         g2b: [false]                            # can the battery charge from the grid?
 
-        b2g: [true]                             # can the battery feed into the grid?
+        b2g: [false]                             # can the battery feed into the grid?
 
     ################################ energy management system (EMS) ################################
     ems:
@@ -2553,13 +2553,13 @@ producer:
                                                   # note: measure to reduce overall simulation time
 
         fbc:                                      # forecast-based controller parameters (acts into the future)
-          method: optimization                    # options:
+          method: None                    # options:
                                                   #   - None: no controller used for future time steps
                                                   #   - optimization: model predictive controller
                                                   #   - rb: rule-based controller (not implemented yet)
                                                   #   - rl: reinforcement learning controller (not implemented yet)
 
-          horizon: 86_400                         # control horizon
+          horizon: 115_200                         # control horizon
                                                   # unit: s
                                                   # note: cannot exceed forecast horizon
 
@@ -2589,7 +2589,7 @@ producer:
                                                   #                 buy price (default strategy when there is no clearing)
                                                   # note: does not apply for ex-post markets
 
-        horizon: [86_400, 72_000, 57_600, 43_200] # market agent trading horizon
+        horizon: [115_200] # market agent trading horizon
                                                 # unit: s
                                                 # note: value is randomly chosen from list
                                                 # note: range is limited by the control horizon
@@ -2616,7 +2616,7 @@ producer:
                                                   # unit: days
 
           wholesale:
-            method: naive                         # forecasting method for wholesale market prices
+            method: perfect                         # forecasting method for wholesale market prices
                                                   # options:
                                                   #   - flat:  no meaningful forecasting, flat price assumed
                                                   #   - naive: expected price same as previous day (initialized flat)
@@ -2627,7 +2627,7 @@ producer:
                                                   # unit: days
 
           retailer:
-            energy: ['naive', 'naive']          # forecasting method for retailer market prices and quantities
+            energy: ['perfect', 'perfect']          # forecasting method for retailer market prices and quantities
                                                 # options:
                                                 #   - flat:  no meaningful forecasting, flat price assumed
                                                 #   - naive: expected price same as previous day (initialized flat)
@@ -2635,26 +2635,26 @@ producer:
                                                 # note: first value is for prices and second for quantities
 
             grid:                               # forecasting method for grid fees
-              local: naive                      # forecasting method for grid fees
+              local: perfect                      # forecasting method for grid fees
                                                 # options:
                                                 #   - flat:  no meaningful forecasting, flat price assumed
                                                 #   - naive: expected price same as previous day (initialized flat)
                                                 #   - perfect: perfect foresight of market price
 
-              retail: naive                     # forecasting method for retail grid fees
+              retail: perfect                     # forecasting method for retail grid fees
                                                 # options:
                                                 #   - flat:  no meaningful forecasting, flat price assumed
                                                 #   - naive: expected price same as previous day (initialized flat)
                                                 #   - perfect: perfect foresight of market price
                                                 # note: first value is for selling, second for buying
-            levies: naive                         # forecasting method for levies
+            levies: perfect                         # forecasting method for levies
                                                 # options:
                                                 #   - flat:  no meaningful forecasting, flat price assumed
                                                 #   - naive: expected price same as previous day (initialized flat)
                                                 #   - perfect: perfect foresight of market price
                                                 # note: first value is for selling, second for buying
 
-            balancing: ['naive', 'naive']       # forecasting method for balancing market prices and quantities
+            balancing: ['perfect', 'perfect']       # forecasting method for balancing market prices and quantities
                                                 # options:
                                                 #   - flat:  no meaningful forecasting, flat price assumed
                                                 #   - naive: expected price same as previous day (initialized flat)
@@ -2662,7 +2662,7 @@ producer:
                                                 # note: first value is for prices and second for quantities
 
       fcasts:                                   # forecasting settings for all forecasts
-          horizon: 86_400                       # forecasting horizon
+          horizon: 115_200                       # forecasting horizon
                                                 # unit: s
                                                 # note: applies to all forecasts
 
@@ -2709,7 +2709,7 @@ producer:
         controllable: [false, false]              # can the wind inverter be controlled? true or false
 
       fcast:
-        method: average                           # forecasting method
+        method: perfect                           # forecasting method
                                                   # options:
                                                   #   - perfect:  perfect knowledge of the future
                                                   #   - naive:    today will be the same as last day with offset t
@@ -2792,14 +2792,14 @@ producer:
 
         capacity: [2]                           # relative capacity: 1 = 1 kWh for every 1000 kWh/a of inflexible_load consumption
 
-        efficiency: [0.95]                      # one way charging efficiency of the battery
+        efficiency: [0.9]                      # one way charging efficiency of the battery
 
         soc: [0.1]                              # initial soc of the battery
                                                 # unit: 1 [0, 1]
 
         g2b: [false]                            # can the battery charge from the grid?
 
-        b2g: [true]                             # can the battery feed into the grid?
+        b2g: [false]                             # can the battery feed into the grid?
 
     ################################ energy management system (EMS) ################################
     ems:
@@ -2824,13 +2824,13 @@ producer:
                                                   # note: measure to reduce overall simulation time
 
         fbc:                                      # forecast-based controller parameters (acts into the future)
-          method: optimization                    # options:
+          method: None                    # options:
                                                   #   - None: no controller used for future time steps
                                                   #   - optimization: model predictive controller
                                                   #   - rb: rule-based controller (not implemented yet)
                                                   #   - rl: reinforcement learning controller (not implemented yet)
 
-          horizon: 86_400                         # control horizon
+          horizon: 115_200                         # control horizon
                                                   # unit: s
                                                   # note: cannot exceed forecast horizon
 
@@ -2849,7 +2849,7 @@ producer:
                                                   # note: measure to reduce overall simulation time
 
       market:                                     # market parameters
-        strategy: linear                          # market agent trading strategy
+        strategy: retailer                          # market agent trading strategy
                                                   # options:
                                                   #   - zi:         zero intelligence, random bid and offer prices
                                                   #                 in market price range
@@ -2860,7 +2860,7 @@ producer:
                                                   #                 buy price (default strategy when there is no clearing)
                                                   # note: does not apply for ex-post markets
 
-        horizon: [86_400, 72_000, 57_600, 43_200] # market agent trading horizon
+        horizon: [115_200] # market agent trading horizon
                                                   # unit: s
                                                   # note: value is randomly chosen from list
                                                   # note: range is limited by the control horizon
@@ -2887,7 +2887,7 @@ producer:
                                                   # unit: days
 
           wholesale:
-            method: naive                         # forecasting method for wholesale market prices
+            method: perfect                         # forecasting method for wholesale market prices
                                                   # options:
                                                   #   - flat:  no meaningful forecasting, flat price assumed
                                                   #   - naive: expected price same as previous day (initialized flat)
@@ -2898,7 +2898,7 @@ producer:
                                                   # unit: days
 
           retailer:
-            energy: ['naive', 'naive']            # forecasting method for retailer market prices and quantities
+            energy: ['perfect', 'perfect']            # forecasting method for retailer market prices and quantities
                                                   # options:
                                                   #   - flat:  no meaningful forecasting, flat price assumed
                                                   #   - naive: expected price same as previous day (initialized flat)
@@ -2906,26 +2906,26 @@ producer:
                                                   # note: first value is for prices and second for quantities
 
             grid:                                 # forecasting method for grid fees
-              local: naive                        # forecasting method for grid fees
+              local: perfect                        # forecasting method for grid fees
                                                   # options:
                                                   #   - flat:  no meaningful forecasting, flat price assumed
                                                   #   - naive: expected price same as previous day (initialized flat)
                                                   #   - perfect: perfect foresight of market price
 
-              retail: naive                       # forecasting method for retail grid fees
+              retail: perfect                       # forecasting method for retail grid fees
                                                   # options:
                                                   #   - flat:  no meaningful forecasting, flat price assumed
                                                   #   - naive: expected price same as previous day (initialized flat)
                                                   #   - perfect: perfect foresight of market price
                                                   # note: first value is for selling, second for buying
-            levies: naive                         # forecasting method for levies
+            levies: perfect                         # forecasting method for levies
                                                   # options:
                                                   #   - flat:  no meaningful forecasting, flat price assumed
                                                   #   - naive: expected price same as previous day (initialized flat)
                                                   #   - perfect: perfect foresight of market price
                                                   # note: first value is for selling, second for buying
 
-            balancing: ['naive', 'naive']         # forecasting method for balancing market prices and quantities
+            balancing: ['perfect', 'perfect']         # forecasting method for balancing market prices and quantities
                                                   # options:
                                                   #   - flat:  no meaningful forecasting, flat price assumed
                                                   #   - naive: expected price same as previous day (initialized flat)
@@ -2933,7 +2933,7 @@ producer:
                                                   # note: first value is for prices and second for quantities
 
       fcasts:                                     # forecasting settings for all forecasts
-          horizon: 86_400                         # forecasting horizon
+          horizon: 115_200                         # forecasting horizon
                                                   # unit: s
                                                   # note: applies to all forecasts
 
@@ -2978,7 +2978,7 @@ producer:
         controllable: [false, false]              # can the generator be controlled? (can power be decreased?)
 
       fcast:
-        method: average                           # forecasting method
+        method: perfect                           # forecasting method
                                                   # options:
                                                   #   - perfect:  perfect knowledge of the future
                                                   #   - naive:    today will be the same as last day with offset t
@@ -3060,14 +3060,14 @@ producer:
 
         capacity: [1]                           # relative capacity: 1 = 1 kWh for every 1000 kWh/a of inflexible_load consumption
 
-        efficiency: [0.95]                      # one way charging efficiency of the battery
+        efficiency: [0.9]                      # one way charging efficiency of the battery
 
         soc: [0.1]                              # initial soc of the battery
                                                 # unit: 1 [0, 1]
 
         g2b: [false]                            # can the battery charge from the grid?
 
-        b2g: [true]                             # can the battery feed into the grid?
+        b2g: [false]                             # can the battery feed into the grid?
 
     ################################ energy management system (EMS) ################################
     ems:
@@ -3092,13 +3092,13 @@ producer:
                                                   # note: measure to reduce overall simulation time
 
         fbc:                                      # forecast-based controller parameters (acts into the future)
-          method: optimization                    # options:
+          method: None                    # options:
                                                   #   - None: no controller used for future time steps
                                                   #   - optimization: model predictive controller
                                                   #   - rb: rule-based controller (not implemented yet)
                                                   #   - rl: reinforcement learning controller (not implemented yet)
 
-          horizon: 86_400                         # control horizon
+          horizon: 115_200                         # control horizon
                                                   # unit: s
                                                   # note: cannot exceed forecast horizon
 
@@ -3117,7 +3117,7 @@ producer:
                                                   # note: measure to reduce overall simulation time
 
       market:                                     # market parameters
-        strategy: linear                          # market agent trading strategy
+        strategy: retailer                          # market agent trading strategy
                                                   # options:
                                                   #   - zi:         zero intelligence, random bid and offer prices
                                                   #                 in market price range
@@ -3128,7 +3128,7 @@ producer:
                                                   #                 buy price (default strategy when there is no clearing)
                                                   # note: does not apply for ex-post markets
 
-        horizon: [86_400, 72_000, 57_600, 43_200] # market agent trading horizon
+        horizon: [115_200] # market agent trading horizon
                                                   # unit: s
                                                   # note: value is randomly chosen from list
                                                   # note: range is limited by the control horizon
@@ -3155,7 +3155,7 @@ producer:
                                                   # unit: days
 
           wholesale:
-            method: naive                         # forecasting method for wholesale market prices
+            method: perfect                         # forecasting method for wholesale market prices
                                                   # options:
                                                   #   - flat:  no meaningful forecasting, flat price assumed
                                                   #   - naive: expected price same as previous day (initialized flat)
@@ -3166,7 +3166,7 @@ producer:
                                                   # unit: days
 
           retailer:
-            energy: ['naive', 'naive']            # forecasting method for retailer market prices and quantities
+            energy: ['perfect', 'perfect']            # forecasting method for retailer market prices and quantities
                                                   # options:
                                                   #   - flat:  no meaningful forecasting, flat price assumed
                                                   #   - naive: expected price same as previous day (initialized flat)
@@ -3174,26 +3174,26 @@ producer:
                                                   # note: first value is for prices and second for quantities
 
             grid:                                 # forecasting method for grid fees
-              local: naive                        # forecasting method for grid fees
+              local: perfect                        # forecasting method for grid fees
                                                   # options:
                                                   #   - flat:  no meaningful forecasting, flat price assumed
                                                   #   - naive: expected price same as previous day (initialized flat)
                                                   #   - perfect: perfect foresight of market price
 
-              retail: naive                       # forecasting method for retail grid fees
+              retail: perfect                       # forecasting method for retail grid fees
                                                   # options:
                                                   #   - flat:  no meaningful forecasting, flat price assumed
                                                   #   - naive: expected price same as previous day (initialized flat)
                                                   #   - perfect: perfect foresight of market price
                                                   # note: first value is for selling, second for buying
-            levies: naive                         # forecasting method for levies
+            levies: perfect                         # forecasting method for levies
                                                   # options:
                                                   #   - flat:  no meaningful forecasting, flat price assumed
                                                   #   - naive: expected price same as previous day (initialized flat)
                                                   #   - perfect: perfect foresight of market price
                                                   # note: first value is for selling, second for buying
 
-            balancing: ['naive', 'naive']         # forecasting method for balancing market prices and quantities
+            balancing: ['perfect', 'perfect']         # forecasting method for balancing market prices and quantities
                                                   # options:
                                                   #   - flat:  no meaningful forecasting, flat price assumed
                                                   #   - naive: expected price same as previous day (initialized flat)
@@ -3201,7 +3201,7 @@ producer:
                                                   # note: first value is for prices and second for quantities
 
       fcasts:                                     # forecasting settings for all forecasts
-          horizon: 86_400                         # forecasting horizon
+          horizon: perfect                         # forecasting horizon
                                                   # unit: s
                                                   # note: applies to all forecasts
 
@@ -3246,7 +3246,7 @@ storage:
         capacity_deviation: [1e6, 2e6]          # absolute random positive/negative deviation from capacity
                                                 # unit: Wh
 
-        efficiency: [0.95, 0.95]                # one way charging efficiency of the battery
+        efficiency: [0.9, 0.9]                # one way charging efficiency of the battery
 
         soc: [0.1, 0.1]                         # initial soc of the battery
                                                 # unit: 1 [0, 1]
@@ -3280,13 +3280,13 @@ storage:
                                                   # note: measure to reduce overall simulation time
 
         fbc:                                      # forecast-based controller parameters (acts into the future)
-          method: optimization                    # options:
+          method: None                    # options:
                                                   #   - None: no controller used for future time steps
                                                   #   - optimization: model predictive controller
                                                   #   - rb: rule-based controller (not implemented yet)
                                                   #   - rl: reinforcement learning controller (not implemented yet)
 
-          horizon: 86_400                         # control horizon
+          horizon: 115_200                         # control horizon
                                                   # unit: s
                                                   # note: cannot exceed forecast horizon
 
@@ -3305,7 +3305,7 @@ storage:
                                                   # note: measure to reduce overall simulation time
 
       market:                                     # market parameters
-        strategy: linear                          # market agent trading strategy
+        strategy: retailer                          # market agent trading strategy
                                                   # options:
                                                   #   - zi:         zero intelligence, random bid and offer prices
                                                   #                 in market price range
@@ -3316,7 +3316,7 @@ storage:
                                                   #                 buy price (default strategy when there is no clearing)
                                                   # note: does not apply for ex-post markets
 
-        horizon: [86_400, 72_000, 57_600, 43_200] # market agent trading horizon
+        horizon: [115_200] # market agent trading horizon
                                                   # unit: s
                                                   # note: value is randomly chosen from list
                                                   # note: range is limited by the control horizon
@@ -3343,7 +3343,7 @@ storage:
                                                   # unit: days
 
           wholesale:
-            method: naive                         # forecasting method for wholesale market prices
+            method: perfect                         # forecasting method for wholesale market prices
                                                   # options:
                                                   #   - flat:  no meaningful forecasting, flat price assumed
                                                   #   - naive: expected price same as previous day (initialized flat)
@@ -3354,7 +3354,7 @@ storage:
                                                   # unit: days
 
           retailer:
-            energy: ['naive', 'naive']            # forecasting method for retailer market prices and quantities
+            energy: ['perfect', 'perfect']            # forecasting method for retailer market prices and quantities
                                                   # options:
                                                   #   - flat:  no meaningful forecasting, flat price assumed
                                                   #   - naive: expected price same as previous day (initialized flat)
@@ -3362,26 +3362,26 @@ storage:
                                                   # note: first value is for prices and second for quantities
 
             grid:                                 # forecasting method for grid fees
-              local: naive                        # forecasting method for grid fees
+              local: perfect                        # forecasting method for grid fees
                                                   # options:
                                                   #   - flat:  no meaningful forecasting, flat price assumed
                                                   #   - naive: expected price same as previous day (initialized flat)
                                                   #   - perfect: perfect foresight of market price
 
-              retail: naive                       # forecasting method for retail grid fees
+              retail: perfect                       # forecasting method for retail grid fees
                                                   # options:
                                                   #   - flat:  no meaningful forecasting, flat price assumed
                                                   #   - naive: expected price same as previous day (initialized flat)
                                                   #   - perfect: perfect foresight of market price
                                                   # note: first value is for selling, second for buying
-            levies: naive                         # forecasting method for levies
+            levies: perfect                         # forecasting method for levies
                                                   # options:
                                                   #   - flat:  no meaningful forecasting, flat price assumed
                                                   #   - naive: expected price same as previous day (initialized flat)
                                                   #   - perfect: perfect foresight of market price
                                                   # note: first value is for selling, second for buying
 
-            balancing: ['naive', 'naive']         # forecasting method for balancing market prices and quantities
+            balancing: ['perfect', 'perfect']         # forecasting method for balancing market prices and quantities
                                                   # options:
                                                   #   - flat:  no meaningful forecasting, flat price assumed
                                                   #   - naive: expected price same as previous day (initialized flat)
@@ -3389,7 +3389,7 @@ storage:
                                                   # note: first value is for prices and second for quantities
 
       fcasts:                                     # forecasting settings for all forecasts
-          horizon: 86_400                         # forecasting horizon
+          horizon: perfect                         # forecasting horizon
                                                   # unit: s
                                                   # note: applies to all forecasts
 
@@ -3429,7 +3429,7 @@ storage:
         capacity_deviation: [1e9, 2e9]          # absolute random positive/negative deviation from capacity
                                                 # unit: Wh
 
-        efficiency: [0.95, 0.95]                # one way charging efficiency of the battery
+        efficiency: [0.9, 0.9]                # one way charging efficiency of the battery
 
         soc: [0.1, 0.1]                         # initial soc of the battery
                                                 # unit: 1 [0, 1]
@@ -3463,13 +3463,13 @@ storage:
                                                   # note: measure to reduce overall simulation time
 
         fbc:                                      # forecast-based controller parameters (acts into the future)
-          method: optimization                    # options:
+          method: None                    # options:
                                                   #   - None: no controller used for future time steps
                                                   #   - optimization: model predictive controller
                                                   #   - rb: rule-based controller (not implemented yet)
                                                   #   - rl: reinforcement learning controller (not implemented yet)
 
-          horizon: 86_400                         # control horizon
+          horizon: 115_200                         # control horizon
                                                   # unit: s
                                                   # note: cannot exceed forecast horizon
 
@@ -3488,7 +3488,7 @@ storage:
                                                   # note: measure to reduce overall simulation time
 
       market:                                     # market parameters
-        strategy: linear                          # market agent trading strategy
+        strategy: retailer                          # market agent trading strategy
                                                   # options:
                                                   #   - zi:         zero intelligence, random bid and offer prices
                                                   #                 in market price range
@@ -3499,7 +3499,7 @@ storage:
                                                   #                 buy price (default strategy when there is no clearing)
                                                   # note: does not apply for ex-post markets
 
-        horizon: [86_400, 72_000, 57_600, 43_200] # market agent trading horizon
+        horizon: [115_200] # market agent trading horizon
                                                   # unit: s
                                                   # note: value is randomly chosen from list
                                                   # note: range is limited by the control horizon
@@ -3526,7 +3526,7 @@ storage:
                                                   # unit: days
 
           wholesale:
-            method: naive                         # forecasting method for wholesale market prices
+            method: perfect                         # forecasting method for wholesale market prices
                                                   # options:
                                                   #   - flat:  no meaningful forecasting, flat price assumed
                                                   #   - naive: expected price same as previous day (initialized flat)
@@ -3537,7 +3537,7 @@ storage:
                                                   # unit: days
 
           retailer:
-            energy: ['naive', 'naive']            # forecasting method for retailer market prices and quantities
+            energy: ['perfect', 'perfect']            # forecasting method for retailer market prices and quantities
                                                   # options:
                                                   #   - flat:  no meaningful forecasting, flat price assumed
                                                   #   - naive: expected price same as previous day (initialized flat)
@@ -3545,26 +3545,26 @@ storage:
                                                   # note: first value is for prices and second for quantities
 
             grid:                                 # forecasting method for grid fees
-              local: naive                        # forecasting method for grid fees
+              local: perfect                        # forecasting method for grid fees
                                                   # options:
                                                   #   - flat:  no meaningful forecasting, flat price assumed
                                                   #   - naive: expected price same as previous day (initialized flat)
                                                   #   - perfect: perfect foresight of market price
 
-              retail: naive                       # forecasting method for retail grid fees
+              retail: perfect                       # forecasting method for retail grid fees
                                                   # options:
                                                   #   - flat:  no meaningful forecasting, flat price assumed
                                                   #   - naive: expected price same as previous day (initialized flat)
                                                   #   - perfect: perfect foresight of market price
                                                   # note: first value is for selling, second for buying
-            levies: naive                         # forecasting method for levies
+            levies: perfect                         # forecasting method for levies
                                                   # options:
                                                   #   - flat:  no meaningful forecasting, flat price assumed
                                                   #   - naive: expected price same as previous day (initialized flat)
                                                   #   - perfect: perfect foresight of market price
                                                   # note: first value is for selling, second for buying
 
-            balancing: ['naive', 'naive']         # forecasting method for balancing market prices and quantities
+            balancing: ['perfect', 'perfect']         # forecasting method for balancing market prices and quantities
                                                   # options:
                                                   #   - flat:  no meaningful forecasting, flat price assumed
                                                   #   - naive: expected price same as previous day (initialized flat)
@@ -3572,7 +3572,7 @@ storage:
                                                   # note: first value is for prices and second for quantities
 
       fcasts:                                     # forecasting settings for all forecasts
-          horizon: 86_400                         # forecasting horizon
+          horizon: 115_200                         # forecasting horizon
                                                   # unit: s
                                                   # note: applies to all forecasts
 
@@ -3612,7 +3612,7 @@ storage:
         capacity_deviation: [1e8, 2e8]          # absolute random positive/negative deviation from capacity
                                                 # unit: Wh
 
-        efficiency: [0.95, 0.95]                # one way charging efficiency of the battery
+        efficiency: [0.75, 0.75]                # one way charging efficiency of the battery
 
         soc: [0.1, 0.1]                         # initial soc of the battery
                                                 # unit: 1 [0, 1]
@@ -3646,13 +3646,13 @@ storage:
                                                   # note: measure to reduce overall simulation time
 
         fbc:                                      # forecast-based controller parameters (acts into the future)
-          method: optimization                    # options:
+          method: None                    # options:
                                                   #   - None: no controller used for future time steps
                                                   #   - optimization: model predictive controller
                                                   #   - rb: rule-based controller (not implemented yet)
                                                   #   - rl: reinforcement learning controller (not implemented yet)
 
-          horizon: 86_400                         # control horizon
+          horizon: 115_200                         # control horizon
                                                   # unit: s
                                                   # note: cannot exceed forecast horizon
 
@@ -3671,7 +3671,7 @@ storage:
                                                   # note: measure to reduce overall simulation time
 
       market:                                     # market parameters
-        strategy: linear                          # market agent trading strategy
+        strategy: retailer                          # market agent trading strategy
                                                   # options:
                                                   #   - zi:         zero intelligence, random bid and offer prices
                                                   #                 in market price range
@@ -3682,7 +3682,7 @@ storage:
                                                   #                 buy price (default strategy when there is no clearing)
                                                   # note: does not apply for ex-post markets
 
-        horizon: [86_400, 72_000, 57_600, 43_200] # market agent trading horizon
+        horizon: [115_200] # market agent trading horizon
                                                   # unit: s
                                                   # note: value is randomly chosen from list
                                                   # note: range is limited by the control horizon
@@ -3709,7 +3709,7 @@ storage:
                                                   # unit: days
 
           wholesale:
-            method: naive                         # forecasting method for wholesale market prices
+            method: perfect                         # forecasting method for wholesale market prices
                                                   # options:
                                                   #   - flat:  no meaningful forecasting, flat price assumed
                                                   #   - naive: expected price same as previous day (initialized flat)
@@ -3720,7 +3720,7 @@ storage:
                                                   # unit: days
 
           retailer:
-            energy: ['naive', 'naive']            # forecasting method for retailer market prices and quantities
+            energy: ['perfect', 'perfect']            # forecasting method for retailer market prices and quantities
                                                   # options:
                                                   #   - flat:  no meaningful forecasting, flat price assumed
                                                   #   - naive: expected price same as previous day (initialized flat)
@@ -3728,26 +3728,26 @@ storage:
                                                   # note: first value is for prices and second for quantities
 
             grid:                                 # forecasting method for grid fees
-              local: naive                        # forecasting method for grid fees
+              local: perfect                        # forecasting method for grid fees
                                                   # options:
                                                   #   - flat:  no meaningful forecasting, flat price assumed
                                                   #   - naive: expected price same as previous day (initialized flat)
                                                   #   - perfect: perfect foresight of market price
 
-              retail: naive                       # forecasting method for retail grid fees
+              retail: perfect                       # forecasting method for retail grid fees
                                                   # options:
                                                   #   - flat:  no meaningful forecasting, flat price assumed
                                                   #   - naive: expected price same as previous day (initialized flat)
                                                   #   - perfect: perfect foresight of market price
                                                   # note: first value is for selling, second for buying
-            levies: naive                         # forecasting method for levies
+            levies: perfect                         # forecasting method for levies
                                                   # options:
                                                   #   - flat:  no meaningful forecasting, flat price assumed
                                                   #   - naive: expected price same as previous day (initialized flat)
                                                   #   - perfect: perfect foresight of market price
                                                   # note: first value is for selling, second for buying
 
-            balancing: ['naive', 'naive']         # forecasting method for balancing market prices and quantities
+            balancing: ['perfect', 'perfect']         # forecasting method for balancing market prices and quantities
                                                   # options:
                                                   #   - flat:  no meaningful forecasting, flat price assumed
                                                   #   - naive: expected price same as previous day (initialized flat)
@@ -3755,7 +3755,7 @@ storage:
                                                   # note: first value is for prices and second for quantities
 
       fcasts:                                     # forecasting settings for all forecasts
-          horizon: 86_400                         # forecasting horizon
+          horizon: 115_200                         # forecasting horizon
                                                   # unit: s
                                                   # note: applies to all forecasts
 
