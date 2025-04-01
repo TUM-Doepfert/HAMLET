@@ -20,7 +20,7 @@ intraday:                             # type and name of the market "type_name" 
                                       #   - ex-post: market clearing is done after the delivery period
                                       #   - None: no market clearing is done
 
-    method: pda                       # method of market clearing
+    method: None                       # method of market clearing
                                       # options:
                                       #   - pda: periodic double auction
                                       #   - community: community clearing
