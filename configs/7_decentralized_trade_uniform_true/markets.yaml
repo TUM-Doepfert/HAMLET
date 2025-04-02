@@ -38,17 +38,17 @@ continuous:                           # name of the market (must be unique in it
 
 
     timing:                           # timing of the market
-      start: 0                        # start of the market in unix time with timezone information
+      start: 57600                        # start of the market in unix time with timezone information
                                       #   - unix time: market starts at the specified time
                                       #       format (ISO 8601): %Y-%m-%dT%H:%M:%S%z (YYYY-MM-DDTHH:MM:SS+HH:MM)
                                       #   - timedelta: specify the distance to the start of the simulation
                                       #       unit: seconds
 
 
-      opening: 3600                    # when does the first auction occur after the first delivery period
+      opening: 86400                    # when does the first auction occur after the first delivery period
                                       # unit: seconds
 
-      horizon: [0, 86400]             # horizon of the market clearings (at what time range is energy delivered?)
+      horizon: [28_800, 115_200]             # horizon of the market clearings (at what time range is energy delivered?)
                                       # unit: seconds
                                       # note: first position is for the start of the horizon, second for the end
                                       #   which will be excluded in the horizon (e.g. 0 <= x < 86400)
@@ -75,7 +75,7 @@ continuous:                           # name of the market (must be unique in it
     retailer:                         # name of the retailer
                                       # note: currently only one retailer possible
       energy:                         # parameters for retail energy (if market is ex-ante)
-        method: fixed                 # how should retail prices be determined?
+        method: file                 # how should retail prices be determined?
                                       # options:
                                       #   - fixed: prices as defined by 'fixed' parameter
                                       #   - file: prices contained in file provided by 'file' parameter
@@ -93,7 +93,7 @@ continuous:                           # name of the market (must be unique in it
                                       # note: the value needs to match the index of one of the values under types/qualities
 
         file:
-          file: energy.csv            # file containing the energy prices and quantities for each time step
+          file: dynamic/levels.csv            # file containing the energy prices and quantities for each time step
 
       grid:                           # parameters for grid fees
                                       # explanation: logic behind it is that the grid fees are always added to the
@@ -147,7 +147,7 @@ continuous:                           # name of the market (must be unique in it
                                       #   for the market participants to stick to the market result.
                                       # note: balancing costs are not added to the energy but separate. This needs to
                                       #   be considered when setting the balancing prices.
-        method: fixed                 # how should balancing energy prices be set?
+        method: file                 # how should balancing energy prices be set?
                                       # options:
                                       #   - fixed: prices as defined by 'fixed' parameter
                                       #   - file: prices contained in file provided by 'file' parameter
@@ -164,5 +164,5 @@ continuous:                           # name of the market (must be unique in it
 
 
         file:                         # file balancing settings
-          file: balancing.csv         # file containing the balancing energy prices for each time step
+          file: dynamic/levels_lem.csv         # file containing the balancing energy prices for each time step
                                       # note: columns need to match the names of the parameters in the 'fixed' section
