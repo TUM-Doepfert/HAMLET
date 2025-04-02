@@ -13,19 +13,19 @@ time:                                     # time settings
                                           # unit: seconds
 
 location:                                 # location of the simulation
-  latitude: TBD                     # latitude
+  latitude: 49.71754                     # latitude
                                           # unit: degrees
 
-  longitude: TBD                    # longitude
+  longitude: 11.05877                    # longitude
                                           # unit: degrees
 
   name: Forchheim                            # name of the location
                                           # note: used for naming the results
 
-  altitude: TBD                           # altitude
+  altitude: 263                           # altitude
                                           # unit: meters
 
-  weather: weather.ft                     # weather file to be used for the location
+  weather: Forchheim.ft                     # weather file to be used for the location
                                           # file types: csv, ft
 
 paths:                                    # paths relevant for the simulation
