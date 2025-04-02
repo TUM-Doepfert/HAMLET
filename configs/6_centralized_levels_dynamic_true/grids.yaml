@@ -31,7 +31,7 @@ electricity:                          # type of grid (needs to match available g
                                       # note: needs to be in the same folder as this file
 
   restrictions:
-    apply: [enwg_14a]                         # grid restrictions to be applied
+    apply: ['enwg_14a']                         # grid restrictions to be applied
                                       # options:
                                       #   - enwg_14a: section 14a of Energy Industry Act (§14a EnWG in DE)
                                       # note: Empty list means don't apply any restriction
