@@ -159,7 +159,7 @@ sfh:
                                                 # note: if file is set to linked, the heat demand file is linked to
                                                 #   the respective inflexible electricity demand and number of occupants
 
-      temperature: [35, 55, 55]                 # supply temperature of heating system
+      temperature: [55, 55, 55]                 # supply temperature of heating system
                                                 # unit: °C
                                                 # recommendations:
                                                 #   - 35: floor-heating systems
@@ -665,7 +665,7 @@ sfh:
                                                 # note: heat demand is divided by 2000 and multiplied by power value,
                                                 #   e.g. 20 MWh/a heat demand equals 10 kW with power factor of 1
 
-      file: ["ground", "air"]                   # type of heat pump
+      file: ["air", "air"]                   # type of heat pump
                                                 # options:
                                                 #   - ground: ground-water heat pump
                                                 #   - air: air-water heat pump
@@ -767,10 +767,10 @@ sfh:
       capacity: [5e4, 7.5e4, 1e5]               # EV battery size
                                                 # unit: Wh
 
-      charging_home: [7.2e3, 7.2e3, 1.1e4]      # EV max charging power at home
+      charging_home: [1.1e4, 1.1e4, 1.1e4]      # EV max charging power at home
                                                 # unit: W
 
-      charging_AC: [7.2e3, 1.1e4, 2.2e4]        # EV max charging power at AC chargers
+      charging_AC: [1.1e4, 1.1e4, 1.1e4]        # EV max charging power at AC chargers
                                                 # unit: W
 
       charging_DC: [5e4, 1e5, 2e5]              # EV max charging power at DC chargers
@@ -816,7 +816,7 @@ sfh:
                                                 # note: applies to method: min_soc_time
 
     fcast:
-      method: arrival                           # EV availability forecasting technique
+      method: perfect                           # EV availability forecasting technique
                                                 # options:
                                                 #   - perfect: perfect knowledge of the future
                                                 #   - arrival: perfect knowledge of the current
@@ -917,7 +917,7 @@ sfh:
                                                 #   - rb: rule-based controller (not implemented yet)
                                                 #   - rl: reinforcement learning controller (not implemented yet)
 
-        horizon: 115_200                        # control horizon
+        horizon: 86_400                        # control horizon
                                                 # unit: s
                                                 # note: cannot exceed forecast horizon
 
@@ -947,7 +947,7 @@ sfh:
                                                 #                 buy price (default strategy when there is no clearing)
                                                 # note: does not apply for ex-post markets
 
-      horizon: [115_200]                        # market agent trading horizon
+      horizon: [86_400]                        # market agent trading horizon
                                                 # unit: s
                                                 # note: value is randomly chosen from list
                                                 # note: range is limited by the control horizon
@@ -1020,7 +1020,7 @@ sfh:
                                                 # note: first value is for prices and second for quantities
 
     fcasts:                                     # forecasting settings for all forecasts
-        horizon: 115_200                        # forecasting horizon
+        horizon: 86_400                        # forecasting horizon
                                                 # unit: s
                                                 # note: applies to all forecasts
 
@@ -1028,7 +1028,7 @@ sfh:
                                                 # unit: s
                                                 # note: applies to all forecasts
 
-        update: 3_600                           # period after which the forecast model is updated
+        update: 900                           # period after which the forecast model is updated
                                                 # unit: s
                                                 # note: applies to all forecasts
 
@@ -1471,10 +1471,10 @@ ctsp:
       capacity: [5e4, 7.5e4]                    # EV battery size
                                                 # unit: Wh
 
-      charging_home: [7.2e3, 1.1e4]             # EV max charging power at home, i.e. company parking lot
+      charging_home: [1.1e4, 1.1e4]             # EV max charging power at home, i.e. company parking lot
                                                 # unit: W
 
-      charging_AC: [1.1e4, 2.2e4]               # EV max charging power at AC chargers
+      charging_AC: [1.1e4, 1.1e4]               # EV max charging power at AC chargers
                                                 # unit: W
 
       charging_DC: [1e5, 2e5]                   # EV max charging power at DC chargers
@@ -1519,7 +1519,7 @@ ctsp:
                                                 # note: applies to method: min_soc_time
 
     fcast:
-      method: ev_close                          # EV availability forecasting technique
+      method: perfect                          # EV availability forecasting technique
                                                 # options:
                                                 #   - perfect: perfect knowledge of the future
                                                 #   - arrival: perfect knowledge of the current
@@ -1588,7 +1588,7 @@ ctsp:
                                                 #   - rb: rule-based controller (not implemented yet)
                                                 #   - rl: reinforcement learning controller (not implemented yet)
 
-        horizon: 115_200                         # control horizon
+        horizon: 86_400                         # control horizon
                                                 # unit: s
                                                 # note: cannot exceed forecast horizon
 
@@ -1618,7 +1618,7 @@ ctsp:
                                                 #                 buy price (default strategy when there is no clearing)
                                                 # note: does not apply for ex-post markets
 
-      horizon: [115_200]                        # market agent trading horizon
+      horizon: [86_400]                        # market agent trading horizon
                                                 # unit: s
                                                 # note: value is randomly chosen from list
                                                 # note: range is limited by the control horizon
@@ -1691,7 +1691,7 @@ ctsp:
                                                 # note: first value is for prices and second for quantities
 
     fcasts:                                     # forecasting settings for all forecasts
-        horizon: 115_200                         # forecasting horizon
+        horizon: 86_400                         # forecasting horizon
                                                 # unit: s
                                                 # note: applies to all forecasts
 
@@ -1699,7 +1699,7 @@ ctsp:
                                                 # unit: s
                                                 # note: applies to all forecasts
 
-        update: 3_600                           # period after which the forecast model is updated
+        update: 900                           # period after which the forecast model is updated
                                                 # unit: s
                                                 # note: applies to all forecasts
 

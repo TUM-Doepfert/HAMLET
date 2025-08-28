@@ -38,28 +38,26 @@ intraday:                             # type and name of the market "type_name" 
                                       #   - None: unsettled bids are not offered at other markets, i.e. bids get feed-in tariff and offers pay retail wholesale price
 
     timing:                           # timing of the market
-      start: 57600                    # start of the market in unix time with timezone information
-                                      # options:
+      start: 0                        # start of the market in unix time with timezone information
                                       #   - unix time: market starts at the specified time
                                       #       format (ISO 8601): %Y-%m-%dT%H:%M:%S%z (YYYY-MM-DDTHH:MM:SS+HH:MM)
                                       #   - timedelta: specify the distance to the start of the simulation
                                       #       unit: seconds
 
 
-      opening: 86400                  # when does the first auction occur after the first delivery period
+      opening: 900                    # when does the first auction occur after the first delivery period
                                       # unit: seconds
 
-      horizon: [28_800, 115_200]      # seconds, how far into the future is the market cleared?
-                                      # length of the clearing period (day-ahead this would be 86400 as the market is cleared for the entire day)
+      horizon: [0, 86400]             # horizon of the market clearings (at what time range is energy delivered?)
                                       # unit: seconds
 
-      duration: 3600                  # duration of one energy delivery period
+      duration: 900                   # duration of one energy delivery period
                                       # unit: seconds
 
-      frequency: 3600                 # how often is ex-ante market clearing executed?
+      frequency: 900                  # how often is ex-ante market clearing executed?
                                       # unit: seconds
 
-      closing: 0                      # when does the last auction occur before the delivery period
+      closing: 900                    # when does the last auction occur before the delivery period
                                       # unit: seconds
 
       settling: 'continuous'          # at which time steps is the market settled?
@@ -78,9 +76,9 @@ intraday:                             # type and name of the market "type_name" 
                                       #   - file: prices contained in file provided by 'file' parameter
 
         fixed:                        # fixed retail energy settings (retailer market offers from the agents' view)
-          price: [0.05, 0.15]         # retail energy prices
+          price: [0.15, 0.05]         # retail energy prices
                                       # unit: €/kWh
-                                      # note: first position is for selling to, second for buying energy from retailer
+                                      # note: first position is for buying, second for selling energy
 
           quantity: [1e5, 1e5]        # retail energy quantities
                                       # unit: Wh
@@ -90,7 +88,7 @@ intraday:                             # type and name of the market "type_name" 
                                       # note: the value needs to match the index of one of the values under types/qualities
 
         file:
-          file: levels.csv            # file containing the energy prices and quantities for each time step
+          file: energy_4_5_6_7_8.csv            # file containing the energy prices and quantities for each time step
 
       grid:                           # parameters for grid fees
                                       # explanation: logic behind it is that the grid fees are always added to the
@@ -99,7 +97,7 @@ intraday:                             # type and name of the market "type_name" 
                                       #   different sources of energy can be considered in price (but not in terms of
                                       #   quality). If the energy is procured from the retailer, the wholesale fee is
                                       #   used instead of the local one.
-        method: fixed                 # how should balancing energy prices be set?
+        method: file                 # how should balancing energy prices be set?
                                       # options:
                                       #   - fixed: prices as defined by 'fixed' parameter
                                       #   - file: prices contained in file provided by 'file' parameter
@@ -118,11 +116,11 @@ intraday:                             # type and name of the market "type_name" 
 
 
         file:                         # file grid fees settings
-          file: grid.csv              # file containing the grid fees for each time step
+          file: grid_1_2_3_4_6_8.csv              # file containing the grid fees for each time step
                                       # note: columns need to match the names of the parameters in the 'fixed' section
 
       levies:                         # parameters for levies
-        method: fixed                 # how should levies be set?
+        method: file                 # how should levies be set?
                                       # options:
                                       #   - fixed: prices as defined by 'fixed' parameter
                                       #   - file: prices contained in file provided by 'file' parameter
@@ -144,7 +142,7 @@ intraday:                             # type and name of the market "type_name" 
                                       #   for the market participants to stick to the market result.
                                       # note: balancing costs are not added to the energy but separate. This needs to
                                       #   be considered when setting the balancing prices.
-        method: file                 # how should balancing energy prices be set?
+        method: fixed                 # how should balancing energy prices be set?
                                       # options:
                                       #   - fixed: prices as defined by 'fixed' parameter
                                       #   - file: prices contained in file provided by 'file' parameter
@@ -161,5 +159,5 @@ intraday:                             # type and name of the market "type_name" 
 
 
         file:                         # file balancing settings
-          file: levels.csv         # file containing the balancing energy prices for each time step
+          file: balancing_4_5_6_7_8.csv         # file containing the balancing energy prices for each time step
                                       # note: columns need to match the names of the parameters in the 'fixed' section
