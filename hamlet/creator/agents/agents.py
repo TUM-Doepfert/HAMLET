@@ -253,11 +253,11 @@ class Agents:
             # Load the dataframe from the sheet
             dict_grids[sheet] = self.grid.parse(sheet, index_col=0)
 
-            # Extract additional information from the 'description' column and add as new columns
-            try:
-                dict_grids[sheet] = self.__add_info_from_col(df=dict_grids[sheet], col='description', drop=True)
-            except (AttributeError, KeyError):
-                pass
+            # # Extract additional information from the 'description' column and add as new columns
+            # try:
+            #     dict_grids[sheet] = self.__add_info_from_col(df=dict_grids[sheet], col='description', drop=True)
+            # except (AttributeError, KeyError):
+            #     pass
 
         # Create dataframes for each type of agent using their specific class
         for key, _ in self.config.items():
@@ -502,7 +502,7 @@ class Agents:
                                                plant_dict['sizing']['file']),
                         plant_id=plant_id, plant_dict=plant_dict,
                         delta=pd.Timedelta(f"{(timeseries.index[1] - timeseries.index[0])}S"))
-                    timeseries = timeseries.join(ts)
+                    timeseries = timeseries.join(ts, how='outer')
                 except KeyError:
                     specs = None
 
@@ -1016,9 +1016,10 @@ class Agents:
         specs = None
 
         # Multiply with power or demand if time series is per unit
-        if "pu" in plant_dict['sizing']['file'].split('_')[-1]:
+        if "pu" in plant_dict['sizing']['file'].split('_')[-1] or "azimuth" in file_path:
             try:
                 file.iloc[:, 0] *= plant_dict['sizing']['power']
+                file.iloc[:, 0] = file.iloc[:, 0].round().astype(int)
             except KeyError:
                 try:
                     file.iloc[:, 0] *= plant_dict['sizing']['demand']
@@ -1055,6 +1056,8 @@ class Agents:
     def __make_timeseries_heat(self, df: pd.DataFrame, plant_dict: dict) -> pd.DataFrame:
         # TODO: Change it so that it does not change the input values if it is not a pu file that is used
         #  (e.g. as it was the problem in the paper when Soner's input got reduced)
+
+        return df
 
         # Get the goal values that are to be searched for: efficiency, occupants, temperature
         goal = [self.account['general']['parameters']['efficiency'],

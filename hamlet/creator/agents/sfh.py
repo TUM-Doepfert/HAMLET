@@ -104,9 +104,10 @@ class Sfh(AgentBase):
 
         # The agents are all the buses that have an inflexible load
         self.agents = self.load[self.load['load_type'] == c.P_INFLEXIBLE_LOAD]
+        self.agents = self.agents.drop_duplicates(subset='bus')
 
         # Get the rows in the sgen sheet that the owners in the owners column match with the index in the load sheet
-        self.sgen = self.grid['sgen'][self.grid['sgen']['owner'].isin(self.load.index)]
+        self.sgen = self.grid['sgen']
 
         # Get the number of agents and set the method
         self.num = self.get_num_from_grid(self.grid['load'], self.type)
@@ -380,21 +381,27 @@ class Sfh(AgentBase):
             self._inflexible_load_config(key=key, config=config)
             return self.df
 
-        # general
+        # General
         self.df[f"{key}/owner"] = (df['demand'] > 0).astype(int)
-        self.df[f"{key}/num"] = self.df[f"{key}/owner"]  # equals owner as only one inflexible load per agent
+        inflexible_loads = self.load[self.load['load_type'] == key]
+        bus_counts = inflexible_loads['bus'].value_counts()
 
-        # sizing
-        for num in range(max(self.df[f"{key}/num"])):  # currently only one device per agent is supported
-            # Get demand from load sheet
-            self.df[f"{key}/sizing/demand_{num}"] = (round(df['demand'] * 1e6)).astype('Int64')
-            # Check if file column is empty and fill it with the closest file if so
-            if df['file'].isnull().all():
-                # Pick file that is closest to the demand
-                self.df[f"{key}/sizing/file_{num}"] = self._pick_files_by_values(
-                    vals=self.df[f"{key}/sizing/demand_{num}"] / 1000, input_path=os.path.join(self.input_path, key))
-            else:
-                self.df[f"{key}/sizing/file_{num}"] = df['file']
+        # Initialize columns
+        for num in range(max(bus_counts)):
+            self.df[f"{key}/sizing/demand_{num}"] = np.nan
+            self.df[f"{key}/sizing/file_{num}"] = np.nan
+
+        # Assign values per bus
+        for bus, group in inflexible_loads.groupby('bus'):
+            idx = self.df[self.df['general/bus'] == bus].index
+            for num, (_, row) in enumerate(group.iterrows()):
+                self.df.loc[idx, f"{key}/sizing/demand_{num}"] = int(round(row['demand'] * 1e6))
+                if pd.isnull(row['file']):
+                    self.df.loc[idx, f"{key}/sizing/file_{num}"] = self._pick_files_by_values(
+                        vals=self.df.loc[idx, f"{key}/sizing/demand_{num}"] / 1000,
+                        input_path=os.path.join(self.input_path, key))
+                else:
+                    self.df.loc[idx, f"{key}/sizing/file_{num}"] = row['file']
 
         # forecast
         self.df = self._add_info_simple(keys=[key, "fcast"], config=config["fcast"], df=self.df)
@@ -489,16 +496,16 @@ class Sfh(AgentBase):
 
         # Check if file contains the plant type (load > 0), if not use the config file to generate it
         if from_config_if_empty and df['load_type'].value_counts().get(key, 0) == 0:
-            self._inflexible_load_config(key=key, config=config)
+            self._heat_config(key=key, config=config)
             return self.df
 
-        # Check if there are any ev plants, if not set all owners to 0 and return
+        # Check if there are any plants, if not set all owners to 0 and return
         if len(df) == 0:
             self.df[f"{key}/owner"] = 0
             return self.df
 
         # Set the index to the owner
-        df = df.set_index('owner', drop=False)
+        df = df.set_index('bus', drop=False)
 
         # Check if there is more than one plant per agent
         if df.index.duplicated().any():
@@ -507,16 +514,16 @@ class Sfh(AgentBase):
                                       f"Aborting scenario creation...")
 
         # general
-        self.df[f"{key}/num"] = self.df.index.map(df['owner'].value_counts()).fillna(0).astype('Int64')
+        self.df[f"{key}/num"] = self.df['general/bus'].map(df['bus'].value_counts()).fillna(0).astype('Int64')
         self.df[f"{key}/owner"] = (self.df[f"{key}/num"] > 0).fillna(0).astype(
             'Int64')  # all agents that have plant type
 
         # sizing
         for num in range(max(self.df[f"{key}/num"])):  # currently only one device per agent is supported
             # Get demand from load sheet
-            self.df[f"{key}/sizing/demand_{num}"] = (self.df.index.map(round(df['demand'] * 1e6))).astype('Int64')
-            self.df[f"{key}/sizing/file_{num}"] = self.df.index.map(df['file_add'])
-            self.df[f"{key}/sizing/temperature_{num}"] = self.df.index.map(df['temperature'])
+            self.df[f"{key}/sizing/demand_{num}"] = (self.df['general/bus'].map(round(df['demand'] * 1e6))).astype('Int64')
+            self.df[f"{key}/sizing/file_{num}"] = self.df['general/bus'].map(df['file_add'])
+            self.df[f"{key}/sizing/temperature_{num}"] = 55
 
         # forecast
         self.df = self._add_info_simple(keys=[key, "fcast"], config=config["fcast"], df=self.df)
@@ -578,6 +585,9 @@ class Sfh(AgentBase):
             self.df[f"{key}/owner"] = 0
             return self.df
 
+        # Set the index to the owner
+        df = df.set_index('bus', drop=False)
+
         # Check if there is more than one plant per agent
         if df.index.duplicated().any():
             raise NotImplementedError(f"More than one {key} per agent is not implemented yet. "
@@ -585,7 +595,7 @@ class Sfh(AgentBase):
                                       f"Aborting scenario creation...")
 
         # general
-        self.df[f"{key}/num"] = self.df.index.map(df['owner'].value_counts()).fillna(0).astype('Int64')
+        self.df[f"{key}/num"] = self.df['general/bus'].map(df['bus'].value_counts()).fillna(0).astype('Int64')
         self.df[f"{key}/owner"] = (self.df[f"{key}/num"] > 0).fillna(0).astype(
             'Int64')  # all agents that have plant type
         
@@ -594,9 +604,9 @@ class Sfh(AgentBase):
         # sizing
         for num in range(max(self.df[f"{key}/num"])):  # currently only one device per agent is supported
             # Get demand from load sheet
-            self.df[f"{key}/sizing/demand_{num}"] = (self.df.index.map(round(df['demand'] * 1e6))).astype('Int64')
-            self.df[f"{key}/sizing/file_{num}"] = self.df.index.map(df['heat_file'])
-            self.df[f"{key}/sizing/temperature_{num}"] = self.df.index.map(df['temperature'])
+            self.df[f"{key}/sizing/demand_{num}"] = (self.df['general/bus'].map(round(df['demand'] * 1e6))).astype('Int64')
+            self.df[f"{key}/sizing/file_{num}"] = self.df['general/bus'].map(df['file_add'])
+            self.df[f"{key}/sizing/temperature_{num}"] = 55
 
         # forecast
         self.df = self._add_info_simple(keys=[key, "fcast"], config=config["fcast"], df=self.df)
@@ -665,39 +675,39 @@ class Sfh(AgentBase):
             return self.df
 
         # general
-        self.df[f"{key}/num"] = self.df.index.map(df['owner'].value_counts()).fillna(0).astype('Int64')
+        self.df[f"{key}/num"] = self.df['general/bus'].map(df['bus'].value_counts()).fillna(0).astype('Int64')
         self.df[f"{key}/owner"] = (self.df[f"{key}/num"] > 0).fillna(0).astype('Int64')  # all agents that have plant
 
         # Split the dataframe into dataframes with at most one device per owner
-        max_devices = df['owner'].value_counts().max()  # Maximum number of devices for a single owner
+        max_devices = df['bus'].value_counts().max()  # Maximum number of devices for a single owner
         plant_dfs = []
         for num in range(max_devices):
-            device_df = df.groupby('owner').nth(num)
+            device_df = df.groupby('bus').nth(num)
             plant_dfs.append(device_df)
 
         # sizing
         # Map each dataframe to the self.df dataframe
         for num, plant_df in enumerate(plant_dfs):
             # Match the power with the power specified in sgen sheet
-            self.df[f"{key}/sizing/power_{num}"] = self.df.index.map(
-                round(plant_df.set_index('owner')['power'] * 1e6)).astype('Int64')
+            self.df[f"{key}/sizing/power_{num}"] = self.df['general/bus'].map(
+                round(plant_df.set_index('bus')['power'] * 1e6)).astype('Int64')
 
             # Check if file column exists
             if 'file' in df and not df['file'].isnull().all():
                 # Fill rows with values from sgen sheet
-                self.df[f"{key}/sizing/file_{num}"] = self.df.index.map(plant_df.set_index('owner')['file'])
-                self.df[f"{key}/sizing/orientation_{num}"] = self.df.index.map(
-                    plant_df.set_index('owner')['orientation']).fillna(0)
-                self.df[f"{key}/sizing/angle_{num}"] = self.df.index.map(
-                    plant_df.set_index('owner')['angle']).fillna(0)
+                self.df[f"{key}/sizing/file_{num}"] = self.df['general/bus'].map(plant_df.set_index('bus')['file'])
+                self.df[f"{key}/sizing/orientation_{num}"] = self.df['general/bus'].map(
+                    plant_df.set_index('bus')['orientation']).fillna(0)
+                self.df[f"{key}/sizing/angle_{num}"] = self.df['general/bus'].map(
+                    plant_df.set_index('bus')['angle']).fillna(0)
             # If file column does not exist, check if orientation and angle columns exist and all rows are filled
             elif 'orientation' in df and 'angle' in df \
                     and not df['orientation'].isnull().any() and not df['angle'].isnull().any():
                 # Fill orientation and angle from sgen sheet
-                self.df[f"{key}/sizing/orientation_{num}"] = self.df.index.map(
-                    plant_df.set_index('owner')['orientation'])
-                self.df[f"{key}/sizing/angle_{num}"] = self.df.index.map(
-                    plant_df.set_index('owner')['angle'])
+                self.df[f"{key}/sizing/orientation_{num}"] = self.df['general/bus'].map(
+                    plant_df.set_index('bus')['orientation'])
+                self.df[f"{key}/sizing/angle_{num}"] = self.df['general/bus'].map(
+                    plant_df.set_index('bus')['angle'])
                 # Pick random specs file (> num as num starts at 0)
                 self.df[f"{key}/sizing/file_{num}"].loc[self.df[f"{key}/num"] > num] = 'specs'
                 self.df[f"{key}/sizing/file_{num}"] = self._pick_files(list_type=self.df[f"{key}/sizing/file_{num}"],
@@ -979,7 +989,7 @@ class Sfh(AgentBase):
             return self.df
 
         # Set the index to the owner
-        df = df.set_index('owner', drop=False)
+        df = df.set_index('bus', drop=False)
 
         # Check if there is more than one plant per agent
         if df.index.duplicated().any():
@@ -988,19 +998,19 @@ class Sfh(AgentBase):
                                       f"Aborting scenario creation...")
 
         # general
-        self.df[f"{key}/num"] = self.df.index.map(df['owner'].value_counts()).fillna(0).astype('Int64')
+        self.df[f"{key}/num"] = self.df['general/bus'].map(df['bus'].value_counts()).fillna(0).astype('Int64')
         self.df[f"{key}/owner"] = (self.df[f"{key}/num"] > 0).fillna(0).astype(
             'Int64')  # all agents that have plant type
 
         # sizing
         for num in range(max(self.df[f"{key}/num"])):  # currently only one device per agent is supported
             # Add power of hp
-            self.df[f"{key}/sizing/power_{num}"] = (self.df.index.map(round(df['power'] * 1e6))).astype('Int64')
+            self.df[f"{key}/sizing/power_{num}"] = (self.df['general/bus'].map(round(df['power'] * 1e6))).astype('Int64')
             # TODO: Needs to be changed to file_add once the correct column name is implemented
             # Check if heat_file column exists
             if 'file' in df and not df['file_add'].isnull().all():
                 # Fill rows with values from sgen sheet
-                self.df[f"{key}/sizing/file_{num}"] = self.df.index.map(df['file_add'])
+                self.df[f"{key}/sizing/file_{num}"] = self.df['general/bus'].map(df['file_add'])
             else:
                 # Add random specs file to all agents that have a plant (> num as num starts at 0)
                 self.df[f"{key}/sizing/file_{num}"].loc[self.df[f"{key}/num"] > num] = 'specs'
@@ -1065,36 +1075,36 @@ class Sfh(AgentBase):
             return self.df
 
         # general
-        self.df[f"{key}/num"] = self.df.index.map(df['owner'].value_counts()).fillna(0).astype('Int64')
+        self.df[f"{key}/num"] = self.df['general/bus'].map(df['bus'].value_counts()).fillna(0).astype('Int64')
         self.df[f"{key}/owner"] = (self.df[f"{key}/num"] > 0).fillna(0).astype('Int64')  # all agents that have plant
 
         # # Reset the index to remove the 'owner' as an index level TODO: Check if index can simply be set later and does not need to be owner before
         # df_reset = df.reset_index(drop=True)
 
         # Split the dataframe into dataframes with at most one device per owner
-        max_devices = df['owner'].value_counts().max()  # Maximum number of devices for a single owner
+        max_devices = df['bus'].value_counts().max()  # Maximum number of devices for a single owner
         plant_dfs = []
         for num in range(max_devices):
-            device_df = df.groupby('owner').nth(num)
+            device_df = df.groupby('bus').nth(num)
             plant_dfs.append(device_df)
 
         # sizing
         # Map each dataframe to the self.df dataframe
         for num, plant_df in enumerate(plant_dfs):
-            self.df[f"{key}/sizing/file_{num}"] = self.df.index.map(plant_df.set_index('owner')['file_add'])
-            self.df[f"{key}/sizing/capacity_{num}"] = self.df.index.map(
-                round(plant_df.set_index('owner')['capacity'] * 1e6)).astype('Int64')
-            self.df[f"{key}/sizing/charging_home_{num}"] = self.df.index.map(
-                round(plant_df.set_index('owner')['charging_home'] * 1e6)).astype('Int64')
-            self.df[f"{key}/sizing/charging_AC_{num}"] = self.df.index.map(
-                round(plant_df.set_index('owner')['charging_ac'] * 1e6)).astype('Int64')
-            self.df[f"{key}/sizing/charging_DC_{num}"] = self.df.index.map(
-                round(plant_df.set_index('owner')['charging_dc'] * 1e6)).astype('Int64')
-            self.df[f"{key}/sizing/charging_efficiency_{num}"] = self.df.index.map(
-                plant_df.set_index('owner')['efficiency'])
-            self.df[f"{key}/sizing/soc_{num}"] = self.df.index.map(plant_df.set_index('owner')['soc'])
-            self.df[f"{key}/sizing/v2g_{num}"] = self.df.index.map(plant_df.set_index('owner')['v2g'])
-            self.df[f"{key}/sizing/v2h_{num}"] = self.df.index.map(plant_df.set_index('owner')['v2h'])
+            self.df[f"{key}/sizing/file_{num}"] = self.df['general/bus'].map(plant_df.set_index('bus')['file_add'])
+            self.df[f"{key}/sizing/capacity_{num}"] = self.df['general/bus'].map(
+                round(plant_df.set_index('bus')['capacity'] * 1e6)).astype('Int64')
+            self.df[f"{key}/sizing/charging_home_{num}"] = self.df['general/bus'].map(
+                round(plant_df.set_index('bus')['charging_home'] * 1e6)).astype('Int64')
+            self.df[f"{key}/sizing/charging_AC_{num}"] = self.df['general/bus'].map(
+                round(plant_df.set_index('bus')['charging_ac'] * 1e6)).astype('Int64')
+            self.df[f"{key}/sizing/charging_DC_{num}"] = self.df['general/bus'].map(
+                round(plant_df.set_index('bus')['charging_dc'] * 1e6)).astype('Int64')
+            self.df[f"{key}/sizing/charging_efficiency_{num}"] = self.df['general/bus'].map(
+                plant_df.set_index('bus')['charging_efficiency'])
+            self.df[f"{key}/sizing/soc_{num}"] = self.df['general/bus'].map(plant_df.set_index('bus')['soc'])
+            self.df[f"{key}/sizing/v2g_{num}"] = self.df['general/bus'].map(plant_df.set_index('bus')['v2g'])
+            self.df[f"{key}/sizing/v2h_{num}"] = self.df['general/bus'].map(plant_df.set_index('bus')['v2h'])
 
         # charging scheme
         self._add_info_simple(keys=[key, "charging_scheme"], config=config["charging_scheme"], df=self.df)
@@ -1156,7 +1166,7 @@ class Sfh(AgentBase):
             return self.df
 
         # Set the index to the owner
-        df = df.set_index('owner', drop=False)
+        df = df.set_index('bus', drop=False)
 
         # Check if there is more than one plant per agent
         if df.index.duplicated().any():
@@ -1165,18 +1175,18 @@ class Sfh(AgentBase):
                                       f"Aborting scenario creation...")
 
         # general
-        self.df[f"{key}/num"] = self.df.index.map(df['owner'].value_counts()).fillna(0).astype('Int64')
+        self.df[f"{key}/num"] = self.df['general/bus'].map(df['bus'].value_counts()).fillna(0).astype('Int64')
         self.df[f"{key}/owner"] = (self.df[f"{key}/num"] > 0).fillna(0).astype('Int64')  # all agents that have pv
 
         # sizing (all parameters that can be indexed)
         for num in range(max(self.df[f"{key}/num"])):  # Currently only one plant per agent is supported
             # Match the power with the power specified in sgen sheet
-            self.df[f"{key}/sizing/power_{num}"] = (self.df.index.map(round(df['power'] * 1e6))).astype('Int64')
-            self.df[f"{key}/sizing/capacity_{num}"] = (self.df.index.map(round(df['capacity'] * 1e6))).astype('Int64')
-            self.df[f"{key}/sizing/efficiency_{num}"] = self.df.index.map(df['efficiency'])
-            self.df[f"{key}/sizing/soc_{num}"] = self.df.index.map(df['soc'])
-            self.df[f"{key}/sizing/g2b_{num}"] = self.df.index.map(df['g2b'])
-            self.df[f"{key}/sizing/b2g_{num}"] = self.df.index.map(df['b2g'])
+            self.df[f"{key}/sizing/power_{num}"] = (self.df['general/bus'].map(round(df['power'] * 1e6))).astype('Int64')
+            self.df[f"{key}/sizing/capacity_{num}"] = (self.df['general/bus'].map(round(df['capacity'] * 1e6))).astype('Int64')
+            self.df[f"{key}/sizing/efficiency_{num}"] = self.df['general/bus'].map(df['efficiency'])
+            self.df[f"{key}/sizing/soc_{num}"] = self.df['general/bus'].map(df['soc'])
+            self.df[f"{key}/sizing/g2b_{num}"] = self.df['general/bus'].map(df['g2b'])
+            self.df[f"{key}/sizing/b2g_{num}"] = self.df['general/bus'].map(df['b2g'])
 
         return self.df
 
@@ -1232,7 +1242,7 @@ class Sfh(AgentBase):
             return self.df
 
         # Set the index to the owner
-        df = df.set_index('owner', drop=False)
+        df = df.set_index('bus', drop=False)
 
         # Check if there is more than one plant per agent
         if df.index.duplicated().any():
@@ -1241,16 +1251,16 @@ class Sfh(AgentBase):
                                       f"Aborting scenario creation...")
 
         # general
-        self.df[f"{key}/num"] = self.df.index.map(df['owner'].value_counts()).fillna(0).astype('Int64')
+        self.df[f"{key}/num"] = self.df['general/bus'].map(df['bus'].value_counts()).fillna(0).astype('Int64')
         self.df[f"{key}/owner"] = (self.df[f"{key}/num"] > 0).fillna(0).astype('Int64')  # all agents that have pv
 
         # sizing (all parameters that can be indexed)
         for num in range(max(self.df[f"{key}/num"])):  # Currently only one plant per agent is supported
             # Match the power with the power specified in sgen sheet
-            self.df[f"{key}/sizing/power_{num}"] = (self.df.index.map(round(df['power'] * 1e6))).astype('Int64')
-            self.df[f"{key}/sizing/capacity_{num}"] = (self.df.index.map(round(df['capacity'] * 1e6))).astype('Int64')
-            self.df[f"{key}/sizing/efficiency_{num}"] = self.df.index.map(df['efficiency'])
-            self.df[f"{key}/sizing/soc_{num}"] = self.df.index.map(df['soc'])
+            self.df[f"{key}/sizing/power_{num}"] = (self.df['general/bus'].map(round(df['power'] * 1e6))).astype('Int64')
+            self.df[f"{key}/sizing/capacity_{num}"] = (self.df['general/bus'].map(round(df['capacity'] * 1e6))).astype('Int64')
+            self.df[f"{key}/sizing/efficiency_{num}"] = self.df['general/bus'].map(df['efficiency'])
+            self.df[f"{key}/sizing/soc_{num}"] = self.df['general/bus'].map(df['soc'])
 
         return self.df
 
