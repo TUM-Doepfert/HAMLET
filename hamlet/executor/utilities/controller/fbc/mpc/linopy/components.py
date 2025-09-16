@@ -935,16 +935,16 @@ class Battery(SimpleStorage):
         markets = self.info['markets']
 
         # Define the constraint if b2g is disabled
-        if not self.b2g:
-            for market, energy in markets.items():
-                if energy == c.ET_ELECTRICITY:  # Only electricity markets are considered
-                    cons_name = f'{self.name}_b2g_{market}'
-                    # Only add if not present already. Otherwise, no changes required
-                    if cons_name not in model.constraints:
-                        equation_disable_b2g = (model.variables[f'{self.name}_{self.comp_type}_mode'] -
-                                                model.variables[f'{market}_mode'] <= 0)
-                        model.add_constraints(equation_disable_b2g, name=cons_name,
-                                              coords=[self.timesteps])
+        # if not self.b2g:
+        for market, energy in markets.items():
+            if energy == c.ET_ELECTRICITY:  # Only electricity markets are considered
+                cons_name = f'{self.name}_b2g_{market}'
+                # Only add if not present already. Otherwise, no changes required
+                if cons_name not in model.constraints:
+                    equation_disable_b2g = (model.variables[f'{self.name}_{self.comp_type}_mode'] -
+                                            model.variables[f'{market}_mode'] <= 0)
+                    model.add_constraints(equation_disable_b2g, name=cons_name,
+                                          coords=[self.timesteps])
 
         return model
 
