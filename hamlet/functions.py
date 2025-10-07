@@ -79,8 +79,8 @@ def copy_folder(src: str, dst: str, only_files: bool = False, delete: bool = Tru
         time.sleep(0.01)
 
 
-def load_file(path: str, index: int = 0, df: str = 'pandas', parse_dates: bool | list | None = None,
-              method: str = 'lazy', memory_map: bool = False) -> object:
+def load_file(path: str, index: int = 0, df: str = 'pandas', parse_dates: bool | list | None = True,
+              method: str = 'lazy', memory_map: bool = False):
     # Find the file type
     file_type = path.rsplit('.', 1)[-1]
 

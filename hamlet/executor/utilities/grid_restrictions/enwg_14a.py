@@ -153,17 +153,24 @@ class EnWG14a(GridRestrictionBase):
                 # G_{T,t} = \frac{G_{\text{base}} \times n_{\text{forecast}}}{\sum_{t} W_{T,t}} \times W_{T,t}
                 if combined_loading.sum().item() != 0:
                     # calculate a base grid fee
-                    variable_grid_fees_base = grid_fee_base * len(combined_loading) / combined_loading.sum().item()
+                    base_trafo_power = - trafo_lv_power[2:]
+
+                    # TODO: grid fees for export?
+                    base_trafo_power[base_trafo_power < 0] = 0
+                    base_trafo_power.index = combined_loading.index
+
+                    variable_grid_fees_base = (base_trafo_power.mul(grid_fee_base).sum().item() /
+                                               base_trafo_power.mul(combined_loading, axis=0).sum().item())
                     variable_grid_fees[bus] = variable_grid_fees_base
 
                     # multiply with combined loading percentage
                     variable_grid_fees = variable_grid_fees.mul(combined_loading, axis=0)
 
                     # if there's no overload but variable grid fee exceeds base grid fee, set variable grid fee to base
-                    variable_grid_fees['combined_loading'] = combined_loading
-                    variable_grid_fees[(variable_grid_fees['combined_loading'] < 1) &
-                                       (variable_grid_fees[bus] > grid_fee_base)] = grid_fee_base
-                    variable_grid_fees.drop(columns='combined_loading', inplace=True)
+                    # variable_grid_fees['combined_loading'] = combined_loading
+                    # variable_grid_fees[(variable_grid_fees['combined_loading'] < 1) &
+                    #                    (variable_grid_fees[bus] > grid_fee_base)] = grid_fee_base
+                    # variable_grid_fees.drop(columns='combined_loading', inplace=True)
 
                     # maximal variable grid fee should not exceed 200% of base grid fee (according to §14a EnWG)
                     variable_grid_fees[variable_grid_fees > grid_fee_base * 2] = grid_fee_base * 2
