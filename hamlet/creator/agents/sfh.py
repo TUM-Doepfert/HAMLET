@@ -385,6 +385,7 @@ class Sfh(AgentBase):
         self.df[f"{key}/owner"] = (df['demand'] > 0).astype(int)
         inflexible_loads = self.load[self.load['load_type'] == key]
         bus_counts = inflexible_loads['bus'].value_counts()
+        self.df[f"{key}/num"] = self.df['general/bus'].map(bus_counts).fillna(0).astype('Int64')
 
         # Initialize columns
         for num in range(max(bus_counts)):
