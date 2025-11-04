@@ -57,7 +57,7 @@ intraday:                             # type and name of the market "type_name" 
       frequency: 900                  # how often is ex-ante market clearing executed?
                                       # unit: seconds
 
-      closing: 900                    # when does the last auction occur before the delivery period
+      closing: 0                    # when does the last auction occur before the delivery period
                                       # unit: seconds
 
       settling: 'continuous'          # at which time steps is the market settled?
