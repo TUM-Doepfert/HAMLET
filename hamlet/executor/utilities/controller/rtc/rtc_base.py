@@ -40,7 +40,8 @@ class RtcBase(ControllerBase):
         self.socs = self.agent.socs
         self.meters = self.agent.meters
         # Filter the timeseries to only include the rows with the current timestamp
-        self.timeseries = self.timeseries.join(self.timetable, on=c.TC_TIMESTAMP, how='semi')
+        # self.timeseries = self.timeseries.join(self.timetable, on=c.TC_TIMESTAMP, how='semi')
+        self.timeseries = self.timeseries.join(self.timetable.lazy(), on=c.TC_TIMESTAMP, how='semi').collect()
         # Get the targets by filtering the setpoints to only include the rows with the current timestamp
         self.targets = self.setpoints.join(self.timetable, on=c.TC_TIMESTAMP, how='semi')
 

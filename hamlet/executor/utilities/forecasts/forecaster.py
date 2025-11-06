@@ -414,6 +414,8 @@ class Forecaster:
             forecasts_list.append(forecast)
 
         # summarize everything together
-        forecasts_df = pl.concat(forecasts_list, how='horizontal')
+        # forecasts_df = pl.concat(forecasts_list, how='horizontal')
+        lazy_forecasts = [df.lazy() if hasattr(df, 'lazy') else df for df in forecasts_list]
+        forecasts_df = pl.concat(lazy_forecasts, how='horizontal').collect()
 
         return forecasts_df
