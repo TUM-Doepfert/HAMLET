@@ -371,7 +371,7 @@ class ElectricityMarket(Markets):
                            index_col=c.TC_TIMESTAMP)
 
         # Convert index to datetime
-        file.index = pd.to_datetime(file.index, utc=True)
+        file.index = pd.to_datetime(file.index, utc=True, unit='s')
 
         # Add price information from file
         df = df.join(file, on=c.TC_TIMESTAMP, how='left')

@@ -276,7 +276,8 @@ class ElectricityGridDB(GridDB):
             df_plant_types (list): list of plant type names in the dataframe.
         """
         # get dataframe and unpack description column
-        df = f.add_info_from_col(df=getattr(self.grid, element_name).copy(), col='description', drop=False)
+        # df = f.add_info_from_col(df=getattr(self.grid, element_name).copy(), col='description', drop=False)
+        df = getattr(self.grid, element_name).copy()
         df = df.loc[df[type_field].isin(self.relevant_plant_type[element_name])]  # remove unnecessary plants from grid
         df[add_columns] = 0  # add additional columns
 
