@@ -311,7 +311,7 @@ class ElectricityGridDB(GridDB):
         # transfer all plants to a dataframe
         plants_df = {}
         for plant_id, plant in plants_config.items():
-            if plant['type'] == c.P_HEAT or plant['type'] == c.P_HEAT_STORAGE:
+            if plant['type'] == c.P_HEAT or plant['type'] == c.P_HEAT_STORAGE or plant['type'] == c.P_DHW:
                 # skip heat since it's not relevant for electricity grid
                 continue
 
