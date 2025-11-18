@@ -123,7 +123,7 @@ class Market(LinopyComps):
         # Get specific object attributes
         self.dt = kwargs['delta'].total_seconds()  # time delta in seconds
         self.market_power = int(round(kwargs['market_result'] * c.HOURS_TO_SECONDS / self.dt))  # from Wh to W
-        self.balancing_power = 10000000000  # TODO: This needs to be changed to the max available balancing power
+        self.balancing_power = 1000000  # TODO: This needs to be changed to the max available balancing power
 
         # Get the energy type
         self.energy_type = None
@@ -132,7 +132,7 @@ class Market(LinopyComps):
         self.energy_type = kwargs['energy_type']
 
         # Define the market power variable
-        self.add_variable_to_model(model, name=f'{self.name}_{self.energy_type}', lower=-inf, upper=inf, integer=False)
+        self.add_variable_to_model(model, name=f'{self.name}_{self.energy_type}', lower=-1000000, upper=1000000, integer=False)
 
         # Define the target variable (what was previously bought/sold on the market)
         self.add_variable_to_model(model, name=f'{self.name}_{self.energy_type}_target',
@@ -296,7 +296,7 @@ class Hp(LinopyComps):
             try:
                 self.power_heat = self.info['sizing']['power']
             except KeyError:
-                self.power_heat = inf
+                self.power_heat = 1e6  # Fallback method with a very high power
         # self.power_dhw = max(self.info['sizing']['power'],
         #                      self.ts[f'{self.name}_{c.S_POWER}_{c.ET_HEAT}_{c.P_DHW}'][0])
 
@@ -306,7 +306,7 @@ class Hp(LinopyComps):
                                                     self.ts[f'{self.name}_{c.S_POWER}_{c.ET_ELECTRICITY}_{c.P_HEAT}'][
                                                         0])))
         except pl_e.ColumnNotFoundError:
-            self.power_electricity = -inf
+            self.power_electricity = -math.ceil(self.info['sizing']['power'] / 1)  # Fallback method with 1 as cop
 
         self.upper, self.lower = 0, self.power_electricity
 
