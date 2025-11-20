@@ -131,7 +131,7 @@ class EnWG14a(GridRestrictionBase):
                 combined_loading = combined_loading.iloc[2:]
 
                 # for over-generation, take the minimal value among the whole horizon to maximize incentive
-                combined_loading[(combined_loading > 1) & (trafo_lv_power.iloc[2:][trafo] > 0)] = combined_loading.min()
+                combined_loading[(trafo_lv_power.iloc[2:][trafo] > 0)] = combined_loading.min()
 
                 # assign index
                 combined_loading.index = timestep_column
@@ -159,8 +159,11 @@ class EnWG14a(GridRestrictionBase):
                     base_trafo_power[base_trafo_power < 0] = 0
                     base_trafo_power.index = combined_loading.index
 
-                    variable_grid_fees_base = (base_trafo_power.mul(grid_fee_base).sum().item() /
-                                               base_trafo_power.mul(combined_loading, axis=0).sum().item())
+                    if base_trafo_power.sum().sum() > 0:
+                        variable_grid_fees_base = (base_trafo_power.mul(grid_fee_base).sum().item() /
+                                                   base_trafo_power.mul(combined_loading, axis=0).sum().item())
+                    else:
+                        variable_grid_fees_base = grid_fee_base
                     variable_grid_fees[bus] = variable_grid_fees_base
 
                     # multiply with combined loading percentage
@@ -301,6 +304,8 @@ class EnWG14a(GridRestrictionBase):
         # delete current direct power control results if no more iteration is needed for the current timestep
         if grid_ok:
             self.grid_db.restriction_commands['current_direct_power_control'] = {}
+
+        print(self.grid_db.restriction_commands['current_direct_power_control'])
 
         return grid_ok
 
