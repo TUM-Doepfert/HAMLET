@@ -124,7 +124,10 @@ class AgentBase:
         # get target grid data in forecaster
         for key, data in self.agent.forecaster.train_data.items():
             train_data = data[c.K_TARGET]
-            train_data = (train_data.join(variable_grid_fees, on=c.TC_TIMESTAMP, how='left'))
+            try:
+                train_data = (train_data.join(variable_grid_fees, on=c.TC_TIMESTAMP, how='left'))
+            except TypeError:
+                train_data = (train_data.join(variable_grid_fees.lazy(), on=c.TC_TIMESTAMP, how='left'))
 
             # adjust grid fees by replacing original grid fees with variable grid fees
             if f'{c.TT_GRID}_{c.TT_MARKET}_{c.PF_IN}' in train_data.columns:
