@@ -136,12 +136,12 @@ class Market(LinopyComps):
         self.upper = pd.Series(self.upper, index=self.timesteps)
 
         # Get market price forecasts
-        self.price_sell = pd.Series(self.fcast[f'{c.TC_ENERGY}_{c.TC_PRICE}_{c.PF_OUT}'], index=self.timesteps)
-        self.price_buy = pd.Series(self.fcast[f'{c.TC_ENERGY}_{c.TC_PRICE}_{c.PF_IN}'], index=self.timesteps)
-        self.grid_sell = pd.Series(self.fcast[f'{c.TT_GRID}_{c.TT_MARKET}_{c.PF_OUT}'], index=self.timesteps)
-        self.grid_buy = pd.Series(self.fcast[f'{c.TT_GRID}_{c.TT_MARKET}_{c.PF_IN}'], index=self.timesteps)
-        self.levies_sell = pd.Series(self.fcast[f'{c.TT_LEVIES}_{c.TC_PRICE}_{c.PF_OUT}'], index=self.timesteps)
-        self.levies_buy = pd.Series(self.fcast[f'{c.TT_LEVIES}_{c.TC_PRICE}_{c.PF_IN}'], index=self.timesteps)
+        self.price_sell = pd.Series(self.fcast[f'{c.TC_ENERGY}_{c.TC_PRICE}_{c.PF_IN}'], index=self.timesteps)
+        self.price_buy = pd.Series(self.fcast[f'{c.TC_ENERGY}_{c.TC_PRICE}_{c.PF_OUT}'], index=self.timesteps)
+        self.grid_sell = pd.Series(self.fcast[f'{c.TT_GRID}_{c.TT_MARKET}_{c.PF_IN}'], index=self.timesteps)
+        self.grid_buy = pd.Series(self.fcast[f'{c.TT_GRID}_{c.TT_MARKET}_{c.PF_OUT}'], index=self.timesteps)
+        self.levies_sell = pd.Series(self.fcast[f'{c.TT_LEVIES}_{c.TC_PRICE}_{c.PF_IN}'], index=self.timesteps)
+        self.levies_buy = pd.Series(self.fcast[f'{c.TT_LEVIES}_{c.TC_PRICE}_{c.PF_OUT}'], index=self.timesteps)
 
     def define_variables(self, model, **kwargs):
         self.comp_type = kwargs['comp_type']
@@ -424,11 +424,16 @@ class Ev(LinopyComps):
 
         # Charging scheme
         self.dt = kwargs['delta'].total_seconds()  # time delta in seconds
-        self.soc = min(self.capacity, kwargs['socs'][f'{self.name}'][0])  # soc at current timestamp (energy)
+        # self.soc = max(0, min(self.capacity, kwargs['socs'][f'{self.name}'][0]))  # soc at current timestamp (energy)
         self.scheme = self.info['charging_scheme']
 
         # Kwargs variables
-        self.soc = [kwargs['socs'][f'{self.name}'][0]] * len(self.energy) - self.energy  # state of charge at timestep
+        # self.soc = [kwargs['socs'][f'{self.name}'][0]] * len(self.energy) - self.energy  # state of charge at timestep
+
+        soc0 = min(self.capacity, kwargs['socs'][f'{self.name}'][0])
+        # cumulative energy consumption per forecast
+        energy_prev = np.cumsum(list(self.fcast[f'{self.name}_energy_consumed']))
+        self.soc = np.maximum(0 ,[soc0] * len(energy_prev) - energy_prev)
 
         # Define the lower and upper bounds for the charging power based on the charging scheme
         self.lower, self.upper = [0] * len(self.availability), [0] * len(self.availability)
@@ -600,9 +605,9 @@ class Ev(LinopyComps):
         max_soc = np.minimum(max_capacity, self.soc + max_energy_cumulative)
         # Reverse the max_energy array to get the energy that can still be charged until the car leaves
         # self.reverse_non_zero_sequences(max_energy_cumulative)
-        max_energy_reversed = self.__reverse_non_zero_sequences(max_energy_cumulative)
+        future_max_energy_reversed = self.__future_max_energy_exclusive(max_energy)
         # Target is the minimum soc necessary for the car to leave with the target soc
-        target_soc = pd.Series(np.maximum(max_soc - max_energy_reversed, 0),
+        target_soc = pd.Series(np.maximum(max_soc - future_max_energy_reversed, 0),
                                index=self.timesteps).astype(int)
 
         # Define the constraint
@@ -682,40 +687,17 @@ class Ev(LinopyComps):
 
         return result
 
-    @staticmethod
-    # @numba.jit(nopython=True) # TODO: Check if faster with numba
-    def __reverse_non_zero_sequences(arr):
-        """Reverse sequences of non-zero values in the given array.
-
-        This function identifies sequences of non-zero values in the array and
-        reverses them in place. Sequences are separated by zero values.
-
-        Args:
-            arr (list or numpy.ndarray): The input array containing sequences to be reversed.
-
-        Returns:
-            list or numpy.ndarray: The modified array with reversed non-zero sequences.
+    def __future_max_energy_exclusive(self, max_energy: np.ndarray) -> np.ndarray:
         """
-
-        # Starting position for a sequence
-        start = None
-
-        for i, val in enumerate(arr):
-            if val != 0:
-                # If starting position is not set, set it
-                if start is None:
-                    start = i
-            else:
-                # If there was a sequence before this 0, reverse it
-                if start is not None:
-                    arr[start:i] = arr[start:i][::-1]
-                    start = None
-
-        # Handle the case where the array ends with a non-zero sequence
-        if start is not None:
-            arr[start:] = arr[start:][::-1]
-
-        return arr
+        Returns, for each t, the cumulative max energy that can be charged strictly AFTER timestep t,
+        resetting to 0 at unavailability gaps. That is, it excludes the current step’s potential.
+        """
+        arr = np.array(max_energy, dtype=int)
+        # Sum from the end (including current step), then exclude current step
+        future_inclusive = self.__cumsum_reset_at_zero(arr[::-1])[::-1]
+        future_exclusive = future_inclusive - arr
+        future_exclusive[future_exclusive < 0] = 0
+        return future_exclusive
 
     def __energy_to_reach_target(self, target):
         """
