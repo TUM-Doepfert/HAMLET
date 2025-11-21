@@ -166,6 +166,7 @@ class Agents:
                 'specs': self.__timeseries_from_specs_hp,
             },
             c.P_EV: {
+                'resample_ts': self.__resample_timeseries_ev,
             },
             c.P_BATTERY: {
             },
@@ -1049,7 +1050,7 @@ class Agents:
             file.columns = [f'{plant_id}_{col}' for col in file.columns]
 
         # Resample the time series data to ensure all rows are filled
-        file = self._resample_timeseries(timeseries=file, delta=delta)
+        file = self._resample_timeseries(timeseries=file, delta=delta, plant_dict=plant_dict)
 
         return file, specs
 
@@ -1100,6 +1101,15 @@ class Agents:
     def __make_timeseries_dhw(df: pd.DataFrame, plant_dict: dict) -> pd.DataFrame:
         """Ensures that values are integers and rounds them to the nearest integer."""
         return df.round().astype(int)
+
+    @staticmethod
+    def __resample_timeseries_ev(df: pd.DataFrame, delta: pd.Timedelta, original_delta: pd.Timedelta) -> pd.DataFrame:
+        if delta > original_delta:
+            df = df.resample(delta).sum()
+            df.iloc[:, 0] = df.iloc[:, 0].clip(upper=1)
+        elif delta < original_delta:
+            df = df.resample(delta).ffill()  # TODO: Needs to be verified if this is actually the best method
+        return df
 
     @staticmethod
     def __list_to_dict(input_list: list, separator: str = '/') -> dict:
@@ -1256,7 +1266,7 @@ class Agents:
 
         return plant_dict
 
-    def _resample_timeseries(self, timeseries: pd.DataFrame, delta: pd.Timedelta) -> pd.DataFrame:
+    def _resample_timeseries(self, timeseries: pd.DataFrame, delta: pd.Timedelta, plant_dict: dict) -> pd.DataFrame:
         """
         Resamples a timeseries with the index being the unix timestamp.
         The resampling method (interpolate or mean) is decided based on the comparison between
@@ -1277,25 +1287,29 @@ class Agents:
         original_delta = timeseries.index[1] - timeseries.index[0]
 
         # Resample the timeseries based on the comparison between the input delta and the time delta of the input
-        if delta > original_delta:
-            # Reduce the timeseries with mean values of rows
-            resampled = timeseries.resample(delta).mean()
-        elif delta < original_delta:
-            # Expand the timeseries with linearly interpolated data
-            # Add last row again to the dataframe with the index moved by original timedelta
-            # Note: This is necessary as otherwise the timeseries would not be long enough for the simulation
-            last_row = timeseries.iloc[-1:].copy()
-            last_row.index = last_row.index + original_delta
-            timeseries = pd.concat([timeseries, last_row])
-            # Interpolate the timeseries
-            resampled = timeseries.resample(delta).interpolate()
-            # Drop the last row
-            resampled = resampled[:-1]
-        elif delta == original_delta:
-            # Return the original timeseries if the delta is the same
-            resampled = timeseries
+        # This can be done either via a custom resampling function or via mean/interpolation
+        if resample_ts := self.plants[plant_dict['type']].get('resample_ts'):
+            resampled = resample_ts(timeseries, delta, original_delta)
         else:
-            raise ValueError(f"Invalid delta value: {delta}")
+            if delta > original_delta:
+                # Reduce the timeseries with mean values of rows
+                resampled = timeseries.resample(delta).mean()
+            elif delta < original_delta:
+                # Expand the timeseries with linearly interpolated data
+                # Add last row again to the dataframe with the index moved by original timedelta
+                # Note: This is necessary as otherwise the timeseries would not be long enough for the simulation
+                last_row = timeseries.iloc[-1:].copy()
+                last_row.index = last_row.index + original_delta
+                timeseries = pd.concat([timeseries, last_row])
+                # Interpolate the timeseries
+                resampled = timeseries.resample(delta).interpolate()
+                # Drop the last row
+                resampled = resampled[:-1]
+            elif delta == original_delta:
+                # Return the original timeseries if the delta is the same
+                resampled = timeseries
+            else:
+                raise ValueError(f"Invalid delta value: {delta}")
 
         # Convert the data types back to the original ones
         if delta != original_delta:
