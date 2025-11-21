@@ -409,6 +409,9 @@ class Ev(LinopyComps):
         # Calculate the energy needed to charge to full
         self.energy_to_full = self.capacity - self.soc  # energy needed to charge to full
 
+        # COMMENT IN FOR DESIGN 1
+        # self.energy_to_min_soc = self.capacity * self.scheme['min_soc']['val'] - self.soc * 0.98  # energy needed to charge to min soc
+
         # Define the charging power variables (depends on availability and v2g)
         if self.availability:
             # Set upper bound based on v2g
@@ -422,6 +425,11 @@ class Ev(LinopyComps):
             # Set lower bound by calculating max charging power according to capacity, soc, efficiency and dt
             self.lower = -int(round(min(self.charging_power,
                                         self.energy_to_full / self.efficiency / (self.dt * c.SECONDS_TO_HOURS))))
+
+            # COMMENT IN FOR DESIGN 1
+            # Calculate target based on energy_to_min_soc
+            # self.target = -int(round(min(self.charging_power,
+            #                             self.energy_to_min_soc / self.efficiency / (self.dt * c.SECONDS_TO_HOURS))))
 
         else:
             self.lower, self.upper = 0, 0
