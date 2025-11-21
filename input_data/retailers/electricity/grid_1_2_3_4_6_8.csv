@@ -1,4 +1,4 @@
-timestamp,grid_market_in,grid_market_out,grid_retail_in,grid_retail_out
+timestamp,grid_market_out,grid_market_in,grid_retail_out,grid_retail_in
 1672527600,375,0,937,0
 1672528500,375,0,937,0
 1672529400,375,0,937,0

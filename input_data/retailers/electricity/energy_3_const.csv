@@ -1,4 +1,4 @@
-timestamp,energy_price_in,energy_price_out,energy_energy_in,energy_energy_out
+timestamp,energy_price_out,energy_price_in,energy_energy_in,energy_energy_out
 1672527600,961,860,1000000,1000000
 1672528500,961,860,1000000,1000000
 1672529400,961,860,1000000,1000000
