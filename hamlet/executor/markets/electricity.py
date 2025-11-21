@@ -753,9 +753,15 @@ class ElectricityMarket(MarketBase):
         # TODO: Change this to how='right' once polars 1.0 is used
         transactions = transactions.join(to_join, on=c.TC_ID_AGENT, how='left', suffix=suffix, coalesce=True)
         # Replace the new energy columns with the old ones
+        # Note: It needs to be signed integers in this step to be able to calculate the difference afterwards
         transactions = transactions.with_columns([
-            pl.col(f'{c.TC_ENERGY_IN}{suffix}').alias(c.TC_ENERGY_IN).cast(pl.UInt64),
-            pl.col(f'{c.TC_ENERGY_OUT}{suffix}').alias(c.TC_ENERGY_OUT).cast(pl.UInt64),
+            pl.col(f'{c.TC_ENERGY_IN}{suffix}').alias(c.TC_ENERGY_IN).cast(pl.Int64),
+            pl.col(f'{c.TC_ENERGY_OUT}{suffix}').alias(c.TC_ENERGY_OUT).cast(pl.Int64),
+        ])
+        # Ensure that only the relevant amount of energy is kept, i.e. the difference of the two values
+        transactions = transactions.with_columns([
+            (pl.col(c.TC_ENERGY_IN) - pl.col(c.TC_ENERGY_OUT)).clip(lower_bound=0).alias(c.TC_ENERGY_IN).cast(pl.UInt64),
+            (pl.col(c.TC_ENERGY_OUT) - pl.col(c.TC_ENERGY_IN)).clip(lower_bound=0).alias(c.TC_ENERGY_OUT).cast(pl.UInt64)
         ])
         # Drop the unnecessary columns to finally have the transactions that are relevant for the grid fees and levies
         transactions = transactions.drop([f'{c.TC_ENERGY_IN}{suffix}', f'{c.TC_ENERGY_OUT}{suffix}'])
@@ -764,11 +770,13 @@ class ElectricityMarket(MarketBase):
         grid = transactions.clone()
 
         # Add temporary columns
+        # Note: In becomes out and vice-versa because the in and out perspective are now switching from the retailer to
+        # the agent perspective (retailer's in is agent's out and vice-versa)
         grid = grid.with_columns([
-            pl.lit(retailer[f'{c.TT_GRID}_{c.TT_MARKET}_{c.PF_OUT}'][0]).alias(f'{c.TT_MARKET}_{c.TC_PRICE_PU_OUT}'),
-            pl.lit(retailer[f'{c.TT_GRID}_{c.TT_MARKET}_{c.PF_IN}'][0]).alias(f'{c.TT_MARKET}_{c.TC_PRICE_PU_IN}'),
-            pl.lit(retailer[f'{c.TT_GRID}_{c.TT_RETAIL}_{c.PF_OUT}'][0]).alias(f'{c.TT_RETAIL}_{c.TC_PRICE_PU_OUT}'),
-            pl.lit(retailer[f'{c.TT_GRID}_{c.TT_RETAIL}_{c.PF_IN}'][0]).alias(f'{c.TT_RETAIL}_{c.TC_PRICE_PU_IN}'),
+            pl.lit(retailer[f'{c.TT_GRID}_{c.TT_MARKET}_{c.PF_OUT}'][0]).alias(f'{c.TT_MARKET}_{c.TC_PRICE_PU_IN}'),
+            pl.lit(retailer[f'{c.TT_GRID}_{c.TT_MARKET}_{c.PF_IN}'][0]).alias(f'{c.TT_MARKET}_{c.TC_PRICE_PU_OUT}'),
+            pl.lit(retailer[f'{c.TT_GRID}_{c.TT_RETAIL}_{c.PF_OUT}'][0]).alias(f'{c.TT_RETAIL}_{c.TC_PRICE_PU_IN}'),
+            pl.lit(retailer[f'{c.TT_GRID}_{c.TT_RETAIL}_{c.PF_IN}'][0]).alias(f'{c.TT_RETAIL}_{c.TC_PRICE_PU_OUT}'),
         ])
 
         # Replace price with agent forecast for variable grid fees
@@ -778,11 +786,12 @@ class ElectricityMarket(MarketBase):
             agent_retailer_data = agent_db.forecaster.train_data[f'{self.market.market_name}_{c.TT_RETAIL}'][c.K_TARGET]
 
             # iterate through different trade type and different power flow direction
-            for column_name in [[c.TT_RETAIL, c.PF_IN, c.TC_PRICE_PU_IN],[c.TT_RETAIL, c.PF_OUT, c.TC_PRICE_PU_OUT],
-                                [c.TT_MARKET, c.PF_IN, c.TC_PRICE_PU_IN],[c.TT_MARKET, c.PF_OUT, c.TC_PRICE_PU_OUT]]:
+            # Note: In and out become flipped again due to the same reason explained a few lines above
+            for column_name in [[c.TT_RETAIL, c.PF_IN, c.TC_PRICE_PU_IN, c.PF_OUT],[c.TT_RETAIL, c.PF_OUT, c.TC_PRICE_PU_OUT, c.PF_IN],
+                                [c.TT_MARKET, c.PF_IN, c.TC_PRICE_PU_IN, c.PF_OUT],[c.TT_MARKET, c.PF_OUT, c.TC_PRICE_PU_OUT, c.PF_IN]]:
                 # get grid fee value from forecaster
                 grid_fee = agent_retailer_data.filter(pl.col(c.TC_TIMESTAMP) == self.tasks[c.TC_TIMESTEP]).select(
-                    pl.col(f'{c.TT_GRID}_{column_name[0]}_{column_name[1]}'))[0]
+                    pl.col(f'{c.TT_GRID}_{column_name[0]}_{column_name[3]}'))[0]
                 # write to grid transaction df
                 grid = grid.with_columns(
                     # Energy pu prices
@@ -818,10 +827,12 @@ class ElectricityMarket(MarketBase):
         transactions = transactions.drop(f'{c_RATIO}_{c.PF_IN}', f'{c_RATIO}_{c.PF_OUT}')
         levies = transactions.clone()
         # Adjust the price and trade type columns
+        # Note: In becomes out and vice-versa because the in and out perspective are now switching from the retailer to
+        # the agent perspective (retailer's in is agent's out and vice-versa)
         levies = levies.with_columns([
             # Energy pu prices
-            pl.lit(retailer[f'{c.TT_LEVIES}_{c.TC_PRICE_OUT}'][0]).alias(c.TC_PRICE_PU_OUT).cast(pl.Int32),
-            pl.lit(retailer[f'{c.TT_LEVIES}_{c.TC_PRICE_IN}'][0]).alias(c.TC_PRICE_PU_IN).cast(pl.Int32),
+            pl.lit(retailer[f'{c.TT_LEVIES}_{c.TC_PRICE_OUT}'][0]).alias(c.TC_PRICE_PU_IN).cast(pl.Int32),
+            pl.lit(retailer[f'{c.TT_LEVIES}_{c.TC_PRICE_IN}'][0]).alias(c.TC_PRICE_PU_OUT).cast(pl.Int32),
             # Trade type
             pl.lit(c.TT_LEVIES).alias(c.TC_TYPE_TRANSACTION).cast(pl.Categorical),
         ])
