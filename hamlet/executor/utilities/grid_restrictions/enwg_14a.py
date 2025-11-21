@@ -305,7 +305,7 @@ class EnWG14a(GridRestrictionBase):
         if grid_ok:
             self.grid_db.restriction_commands['current_direct_power_control'] = {}
 
-        print(self.grid_db.restriction_commands['current_direct_power_control'])
+        # print(self.grid_db.restriction_commands['current_direct_power_control'])
 
         return grid_ok
 
