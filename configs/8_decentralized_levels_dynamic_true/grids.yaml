@@ -45,7 +45,7 @@ electricity:                          # type of grid (needs to match available g
 
         active: True                  # is the variable grid fee active?
 
-        horizon: 115_200                # calculation horizon
+        horizon: 86400                # calculation horizon
                                       # unit: s
 
         update: 3600                  # update frequency
