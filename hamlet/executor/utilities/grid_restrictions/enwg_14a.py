@@ -568,13 +568,14 @@ class EnWG14a(GridRestrictionBase):
                                                                                 (load_df['p_mw'] > 0.011)]['p_mw'].sum()
                                        * 0.6)
 
-                # hp power can only be reduced to minimal possible power with feasibility
-                hp_reduction_max = (
-                        load_df[load_df[c.TC_ID_AGENT] == agent][load_df['load_type'] == c.P_HP]['p_mw'].sum() -
-                        load_df[load_df[c.TC_ID_AGENT] == agent][load_df['load_type'] == c.P_HP]
-                        ['hp_min_control'].sum())
+                # # hp power can only be reduced to minimal possible power with feasibility
+                # hp_reduction_max = (
+                #         load_df[load_df[c.TC_ID_AGENT] == agent][load_df['load_type'] == c.P_HP]['p_mw'].sum() -
+                #         load_df[load_df[c.TC_ID_AGENT] == agent][load_df['load_type'] == c.P_HP]
+                #         ['hp_min_control'].sum())
 
-                hp_reduction = min(hp_reduction_normal + hp_reduction_scalar, hp_reduction_max)
+                # hp_reduction = min(hp_reduction_normal + hp_reduction_scalar, hp_reduction_max)
+                hp_reduction = hp_reduction_normal + hp_reduction_scalar
 
                 # calculate total reduction
                 total_reduction = battery_reduction + ev_reduction + hp_reduction
