@@ -139,6 +139,16 @@ class Linopy(MpcBase):
                     # The variable is not a market or plant variable
                     pass
 
+        # Add slack variables to allow for infeasibilities in the balance equations
+        for energy_type, equation in balance_equations.items():
+            slack_var = self.model.add_variables(name=f'{energy_type}_{c.OM_GENERATION}_slack', lower=0, upper=np.inf,
+                                                 coords=[self.timesteps], integer=False)
+            balance_equations[energy_type] += slack_var
+            slack_var = self.model.add_variables(name=f'{energy_type}_{c.OM_LOAD}_slack', lower=0, upper=np.inf,
+                                                 coords=[self.timesteps], integer=False)
+            balance_equations[energy_type] -= slack_var
+
+
         # Add the constraints for each energy type
         for energy_type, equation in balance_equations.items():
             self.model.add_constraints(equation == 0, name="balance_" + energy_type)
@@ -163,6 +173,9 @@ class Linopy(MpcBase):
                     objective.append(-1 * variable)
                 else:
                     pass
+            elif variable_name.endswith('_slack'):
+                # Add a high penalty for slack variables to the objective function
+                objective.append(1e5 * variable)
             else:
                 pass
 
@@ -187,7 +200,7 @@ class Linopy(MpcBase):
                 raise ValueError(f"Unsupported solver: {solver}")
 
         # Check if the solution is optimal
-        if status[0] != 'ok':
+        if status[0] not in ("ok", "warning"):
             print(f'Exited with status "{status[0]}". \n '
                   f'Infeasibilities for agent {self.agent.agent_id}:')
             print(self.model.print_infeasibilities())
