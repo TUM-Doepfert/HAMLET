@@ -18,14 +18,14 @@ def trafo_loading_directional(path: str) -> pd.DataFrame:
 
 
 results_path = {
-    '1': '../results/1_centralized_uniform_uniform_false',
-    '2': '../results/2_centralized_uniform_uniform_true',
-    '3': '../results/3_centralized_dynamic_uniform_true',
-    '4': '../results/4_centralized_levels_uniform_true',
-    '5': '../results/5_centralized_levels_levels_true',
-    '6': '../results/6_centralized_levels_dynamic_true',
-    '7': '../results/7_decentralized_levels_levels_true',
-    '8': '../results/8_decentralized_levels_dynamic_true'}
+    '1': '../results_paper_market/1_centralized_uniform_uniform_false',
+    '2': '../results_paper_market/2_centralized_uniform_uniform_true',
+    '3': '../results_paper_market/3_centralized_dynamic_uniform_true',
+    '4': '../results_paper_market/4_centralized_levels_uniform_true',
+    '5': '../results_paper_market/5_centralized_levels_levels_true',
+    '6': '../results_paper_market/6_centralized_levels_dynamic_true',
+    '7': '../results_paper_market/7_decentralized_levels_levels_true',
+    '8': '../results_paper_market/8_decentralized_levels_dynamic_true'}
 
 scenario_num = 0
 results_df = pd.DataFrame(columns=list(results_path.keys()))
