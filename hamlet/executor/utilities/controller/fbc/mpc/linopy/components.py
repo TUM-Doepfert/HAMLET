@@ -456,6 +456,10 @@ class Ev(LinopyComps):
         self.add_variable_to_model(model, name=f'{self.name}_{self.comp_type}_soc_init', lower=self.soc[0],
                                    upper=self.soc[0])
 
+        # Define slack variable if needed for charging schemes
+        self.add_variable_to_model(model, name=f'{self.name}_{self.comp_type}_slack', lower=0, upper=np.inf,
+                                   coords=[self.timesteps], integer=False)
+
         return model
 
     def define_constraints(self, model):
@@ -561,12 +565,15 @@ class Ev(LinopyComps):
 
         # Calculate target state of charge at each timestep
         target_soc = pd.Series(np.minimum(max_capacity, self.soc + max_energy_cumulative),
-                               index=self.timesteps).astype(int)
+                               index=self.timesteps).astype(float)
+
+        # Use the slack variable to ensure feasibility in case the target soc cannot be reached
+        slack = model.variables[f'{self.name}_{self.comp_type}_slack']
 
         # Define the constraint
         cons_name = f'{self.name}_soc_scheme'
         if cons_name not in model.constraints:
-            eq_soc = (var_soc >= target_soc)
+            eq_soc = (var_soc + slack == target_soc)
             model.add_constraints(eq_soc, name=cons_name)
         else:
             model.constraints[cons_name].rhs = target_soc
@@ -608,12 +615,15 @@ class Ev(LinopyComps):
         future_max_energy_reversed = self.__future_max_energy_exclusive(max_energy)
         # Target is the minimum soc necessary for the car to leave with the target soc
         target_soc = pd.Series(np.maximum(max_soc - future_max_energy_reversed, 0),
-                               index=self.timesteps).astype(int)
+                               index=self.timesteps).astype(float)
+
+        # Use the slack variable to ensure feasibility in case the target soc cannot be reached
+        slack = model.variables[f'{self.name}_{self.comp_type}_slack']
 
         # Define the constraint
         cons_name = f'{self.name}_soc_scheme'
         if cons_name not in model.constraints:
-            eq_soc = (var_soc >= target_soc)
+            eq_soc = (var_soc + slack >= target_soc)
             model.add_constraints(eq_soc, name=cons_name)
         else:
             model.constraints[cons_name].rhs = target_soc
@@ -645,14 +655,13 @@ class Ev(LinopyComps):
             eq = (var_soc
                   - var_soc_prev
                   + var_charge * efficiency * dt_hours
-                  + var_discharge / efficiency * dt_hours  # negative as discharging is negative
+                  + var_discharge / efficiency * dt_hours
                   == 0)
 
             model.add_constraints(eq, name=cons_name)
         else:
             model.constraints[cons_name].coeffs[:, 2] = dt_hours * efficiency
             model.constraints[cons_name].coeffs[:, 3] = dt_hours / efficiency
-
         return model
 
     @staticmethod

@@ -96,7 +96,7 @@ class EnWG14a(GridRestrictionBase):
 
         # run time series calculation
         try:
-            run_timeseries(grid, range(int(horizon)))
+            run_timeseries(grid, range(int(horizon)), verbose=False)
         except pp.powerflow.LoadflowNotConverged:  # avoid stopping the simulation when load flow not converged
             print('Load flow not converged for timestamp: ', str(self.timestamp))
             return 0

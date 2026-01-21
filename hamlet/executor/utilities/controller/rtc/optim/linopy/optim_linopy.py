@@ -145,6 +145,13 @@ class Linopy(OptimBase):
                 else:
                     pass
 
+        # Add slack variables to allow for infeasibilities in the balance equations
+        for energy_type, equation in balance_equations.items():
+            slack_var = self.model.add_variables(name=f'{energy_type}_{c.OM_GENERATION}_slack', lower=0, integer=False)
+            balance_equations[energy_type] += slack_var
+            slack_var = self.model.add_variables(name=f'{energy_type}_{c.OM_LOAD}_slack', lower=0, integer=False)
+            balance_equations[energy_type] -= slack_var
+
         # Add the constraints for each energy type
         for energy_type, equation in balance_equations.items():
             self.model.add_constraints(equation == 0, name="balance_" + energy_type)
@@ -158,7 +165,8 @@ class Linopy(OptimBase):
             c.P_HEAT_STORAGE: 1,  # weight for heat storage
             c.P_EV: 2,  # weight for electric vehicle
             c.P_HP: 3,  # weight for heat pump
-            'market': 4  # weight for market energy
+            'market': 4,  # weight for market energy
+            'slack': 10,  # weight for slack variables
         }
 
         # Initialize the objective function as zero
@@ -178,6 +186,9 @@ class Linopy(OptimBase):
 
                 # Add deviation to objective function
                 objective.append(variable * weight)
+            # Add slack variables to objective function
+            elif variable_name.endswith('_slack'):
+                objective.append(variable * weights['slack'])
 
         # Set the objective function to the model with the minimize direction
         self.model.add_objective(sum(objective), overwrite=True)
