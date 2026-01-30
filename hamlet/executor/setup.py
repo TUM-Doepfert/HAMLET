@@ -67,10 +67,14 @@ class Executor:
     def run(self):
         """Runs the simulation"""
         self.setup()
-
-        self.execute()
-
-        self.cleanup()
+        try:
+            self.execute()
+        except Exception as e:
+            self.pbar.close()
+            raise e
+        finally:
+            print("Saving results...")
+            self.cleanup()
 
     def setup(self):
         """Sets up the scenario before execution"""
