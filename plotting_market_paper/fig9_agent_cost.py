@@ -9,20 +9,22 @@ import json
 import hamlet.constants as c
 
 
-plt.rcParams['ps.useafm'] = True
-rc('font',**{'family':'sans-serif','sans-serif':['Helvetica']})
-plt.rcParams['pdf.fonttype'] = 42
+# plt.rcParams['ps.useafm'] = True
+# rc('font',**{'family':'sans-serif','sans-serif':['Helvetica']})
+# plt.rcParams['pdf.fonttype'] = 42
 
 
-results_path = {
-    '1': '../results_paper_market/1_centralized_uniform_uniform_false',
-    '2': '../results_paper_market/2_centralized_uniform_uniform_true',
-    '3': '../results_paper_market/3_centralized_dynamic_uniform_true',
-    '4': '../results_paper_market/4_centralized_levels_uniform_true',
-    '5': '../results_paper_market/5_centralized_levels_levels_true',
-    '6': '../results_paper_market/6_centralized_levels_dynamic_true',
-    '7': '../results_paper_market/7_decentralized_levels_levels_true',
-    '8': '../results_paper_market/8_decentralized_levels_dynamic_true'}
+scenarios = {
+    #"Design 1": f"../results_paper/1_centralized_uniform_uniform_false_0101_365_15",
+    "Design 1": f"../results_paper/1_centralized_uniform_uniform_false_0101_365_60",
+    "Design 2": f"../results_paper/2_centralized_uniform_uniform_true_0101_365_60",
+    "Design 3": f"../results_paper/3_centralized_dynamic_uniform_true_0101_365_60",
+    "Design 4": f"../results_paper/4_centralized_levels_uniform_true_0101_365_60",
+    #"Design 5": f"../results_paper/5_centralized_levels_levels_true_0101_365_60",
+    #"Design 6": f"../results_paper/6_centralized_levels_dynamic_true_0101_365_60",
+    "Design 7": f"../results_paper/7_decentralized_levels_levels_true_0101_365_60",
+    #"Design 8": f"../results_paper/8_decentralized_levels_dynamic_true_0101_365_60",
+}
 
 
 def agents_statistics(results_path):
@@ -131,7 +133,7 @@ def calculate_average_price(agents_list, market_transactions):
 
 
 # get all agent setups
-plant_setup_dict = agents_statistics(results_path['1'])
+plant_setup_dict = agents_statistics(scenarios['Design 1'])
 plant_setup_dict = dict(sorted(plant_setup_dict.items()))
 
 # generate plant availability
@@ -145,10 +147,10 @@ for plant in plant_availability.keys():
         else:
             plant_availability[plant].append('x')
 
-price_pu_each_type = pd.DataFrame(columns=list(plant_setup_dict.keys()), index=list(results_path.keys()))   # init
+price_pu_each_type = pd.DataFrame(columns=list(plant_setup_dict.keys()), index=list(scenarios.keys()))   # init
 
-for scenario in results_path.keys():
-    market_transactions = pd.read_feather(os.path.join(results_path[scenario],
+for scenario in scenarios.keys():
+    market_transactions = pd.read_feather(os.path.join(scenarios[scenario],
                                                        'markets/electricity/intraday/market_transactions.ft'))
     market_transactions = market_transactions[market_transactions[c.TC_ID_AGENT] != 'retailer']
 
