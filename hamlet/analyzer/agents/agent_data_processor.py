@@ -33,11 +33,18 @@ class AgentDataProcessor(DataProcessorBase):
                 for agent in f.get_all_subdirectories(os.path.join(scenario_path, agent_type)):
                     # Read meter data for the agent
                     meters = pd.read_feather(os.path.join(scenario_path, agent_type, agent, 'meters.ft'))
-                    timestamps = meters.pop(c.TC_TIMESTAMP)  # Extract timestamps and remove the column
+                    timestamps_all = meters.pop(c.TC_TIMESTAMP)  # Extract timestamps and remove the column
 
                     max_index = meters.abs().idxmax().max()  # get the index of maximum
                     meters = meters.loc[:max_index, :]
-                    timestamps = timestamps.loc[:max_index:]
+                    timestamps = timestamps_all.loc[:max_index]
+
+                    # Convert timestamps to datetime objects if they're not already
+                    if not pd.api.types.is_datetime64_any_dtype(timestamps):
+                        timestamps = pd.to_datetime(timestamps)
+
+                    # Calculate time differences in hours between consecutive readings
+                    time_diffs = timestamps.diff().dt.total_seconds() / 3600  # Convert to hours
 
                     # Process meter readings
                     for meter_name in meters.columns:
@@ -49,8 +56,17 @@ class AgentDataProcessor(DataProcessorBase):
                         if plant_key not in scenario_meters[energy_type]:
                             scenario_meters[energy_type][plant_key] = {}
 
-                        # Store the difference in meter readings (time series)
-                        scenario_meters[energy_type][plant_key][meter_name] = meters[meter_name].diff()
+                        # Calculate energy differences
+                        energy_diff = meters[meter_name].diff()
+
+                        # Calculate power by dividing energy diff by time diff (energy/time = power)
+                        # Skip the first row as diff() produces NaN for it
+                        power = pd.Series(index=energy_diff.index)
+                        power.iloc[1:] = energy_diff.iloc[1:] / time_diffs.iloc[1:]
+                        power.iloc[0] = meters[meter_name].iloc[0] / time_diffs.iloc[1]  # Initial power estimate
+
+                        # Store the calculated power time series
+                        scenario_meters[energy_type][plant_key][meter_name] = power
 
             # Combine all agent data for each meter type
             plant_data = {}
@@ -78,7 +94,10 @@ class AgentDataProcessor(DataProcessorBase):
                 # Add total power and finalize DataFrame
                 summarized_data[energy_type].fillna(0, inplace=True)
                 summarized_data[energy_type]['total'] = summarized_data[energy_type].sum(axis=1)
-                summarized_data[energy_type].index = pd.DatetimeIndex(timestamps)
+                try:
+                    summarized_data[energy_type].index = pd.DatetimeIndex(timestamps)
+                except ValueError:
+                    summarized_data[energy_type].index = pd.to_datetime(timestamps_all.loc[:max_index + 1])
                 summarized_data[energy_type] /= 1000  # Convert to kilowatts
 
             # Store summarized data for the scenario
