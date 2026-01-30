@@ -143,3 +143,7 @@ class AgentDB:
         ret += self.forecasts.estimated_size(unit)
         ret += self.bids_offers.estimated_size(unit)
         return ret
+
+    def get_agent_net_for_ts(self, net_cache: dict, timestamp) -> int:
+        cache = net_cache.get(timestamp)
+        return int(cache.get(self.agent_id, 0)) if cache else 0

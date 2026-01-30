@@ -322,6 +322,23 @@ class Database:
             market_db.set_bids_uncleared(pl.concat(results[c.TN_BIDS_UNCLEARED], how='vertical'))
             market_db.set_offers_uncleared(pl.concat(results[c.TN_OFFERS_UNCLEARED], how='vertical'))
 
+            # This is only required because otherwise the get_market_results in the rtc would explode
+            #   for sub-hourly resolution and the mpc activated
+            for val in results[c.TN_MARKET_TRANSACTIONS]:
+                try:
+                    ts = val.select(c.TC_TIMESTEP).to_series()[0]
+                except IndexError:
+                    continue
+                mini_df = val.select([c.TC_ID_AGENT, c.TC_ENERGY_IN, c.TC_ENERGY_OUT])
+                net_energies = market_db.get_net_energy_for_ts(ts)
+                for row in mini_df.iter_rows():
+                    agent_id = row[0]
+                    energy_in = row[1] if row[1] is not None else 0
+                    energy_out = row[2] if row[2] is not None else 0
+                    energy_cached = net_energies.get(agent_id, 0)
+                    energy_cached += energy_in - energy_out
+                    net_energies[agent_id] = energy_cached
+                market_db.set_net_cache_for_ts(ts, net_energies)
         # Update local market price in forecasters
         self.__regions[region].update_local_market_in_forecasters()
 
