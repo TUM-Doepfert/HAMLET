@@ -22,13 +22,10 @@ from hamlet import constants as c
 from pprint import pprint
 import random
 
-# TODO: The trading needs to know much more about the market design. This just works for the continuous market for now
-
 
 class TradingBase:
 
     def __init__(self, **kwargs):
-
         # Get the kwarguments
         self.kwargs = kwargs
 
@@ -61,22 +58,16 @@ class TradingBase:
         # Create the bids and offers table
         self.bids_offers = pl.DataFrame(schema=c.TS_BIDS_OFFERS)
 
-        # Get the market transactions for the given market and agent for the given time horizon
-        self.market_transactions = self.market_transactions.filter((pl.col(c.TC_MARKET) == self.market_type)
-                                                                   & (pl.col(c.TC_NAME) == self.market_name)
-                                                                   & ((pl.col(c.TC_TYPE_TRANSACTION) == c.TT_RETAIL)
-                                                                      | (pl.col(c.TC_TYPE_TRANSACTION) == c.TT_MARKET)
-                                                                      | (pl.col(c.TC_TYPE_TRANSACTION) == c.TT_BALANCING))
-                                                                   & (pl.col(c.TC_ID_AGENT) == self.agent_id)
-                                                                   & (pl.col(c.TC_TIMESTEP) >= self.timetable.select(pl.first(c.TC_TIMESTEP)))
-                                                                   & (pl.col(c.TC_TIMESTEP) <= self.timetable.select(pl.last(c.TC_TIMESTEP)))
-                                                                   )
-        # Group the market data by the timestep      
-        self.market_transactions = self.market_transactions.groupby(c.TC_TIMESTEP).agg(pl.col(c.TC_ENERGY_IN, c.TC_ENERGY_OUT).sum())
-        # Fill all empty columns with zero
-        self.market_transactions = self.market_transactions.fill_null(0)
-        # Compute the net energy
-        self.market_transactions = self.market_transactions.with_columns((pl.col(c.TC_ENERGY_IN).cast(pl.Int64) - pl.col(c.TC_ENERGY_OUT).cast(pl.Int64)).alias(c.TC_ENERGY))
+        # Get the bought/sold energy from the market data for the given agent
+        net_energy = {}
+        for timestep in self.timetable[c.TC_TIMESTEP]:
+            net_energy[timestep] = self.market_data.get_agent_net_for_ts(self.agent_id, timestep)
+        self.market_transactions = pl.DataFrame(data={c.TC_TIMESTEP: net_energy.keys(),
+                                                      c.TC_ENERGY: net_energy.values()},
+                                                schema={c.TC_TIMESTEP: pl.Datetime(time_unit="ns", time_zone="UTC"),
+                                                        c.TC_ENERGY: pl.Int64})
+        self.market_transactions = self.market_transactions.filter(pl.col(c.TC_ENERGY) != 0).sort(c.TC_TIMESTEP)
+
 
         # Get the setpoints for the given market and agent and convert them to energy (unit: Wh)
         self.setpoints = self.agent.setpoints.select([c.TC_TIMESTAMP, f'{self.market_name}_{self.energy_type}'])
