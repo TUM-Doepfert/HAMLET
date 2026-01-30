@@ -215,7 +215,7 @@ class RtcBase(ControllerBase):
 
         return self.meters
 
-    def _get_market_results(self):
+    def _get_market_results_old(self):
         self.market_results = {}
         for market_type, market in self.market.items():
             for market_name, data in market.items():
@@ -233,6 +233,17 @@ class RtcBase(ControllerBase):
                                                     .to_series().to_list()[0])
 
         return self.market_results
+
+    def _get_market_results(self):
+        market_results = {}
+        ts = self.timestamp
+        agent_id = self.agent.agent_id
+
+        for market_type, market in self.market.items():
+            for market_name, data in market.items():  # data is MarketDB
+                market_results[market_name] = data.get_agent_net_for_ts(agent_id, ts)
+
+        return market_results
 
     @staticmethod
     def _sum_market_columns(df: pl.DataFrame, src_cols: list, markets: list):
