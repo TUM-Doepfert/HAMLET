@@ -33,6 +33,8 @@ class MarketDB:
         self.positions_matched = pl.DataFrame()
         self.retailer = pl.DataFrame()
 
+        self._net_cache = {} # cache for net energy (as it otherwise blows up) dict[timestamp -> dict[agent_id -> int]]
+
         # Tuples of (file name, file schema)
         self.files = [(f'{c.TN_MARKET_TRANSACTIONS}.ft', c.TS_MARKET_TRANSACTIONS),
                       (f'{c.TN_BIDS_CLEARED}.ft', c.TS_BIDS_CLEARED),
@@ -88,7 +90,7 @@ class MarketDB:
             f.save_file(path=os.path.join(path, 'offers_cleared.ft'), data=self.offers_cleared, df='polars')
             f.save_file(path=os.path.join(path, 'offers_uncleared.ft'), data=self.offers_uncleared, df='polars')
 
-    def save_and_drop_past_records(self, timestamp, path_results):
+    def save_and_drop_past_records_old(self, timestamp, path_results):
         """Save market data out of horizon to files and drop the past records."""
         horizon_range = self.market_config['clearing']['timing']['horizon'][1]
         start_horizon_ts = timestamp - datetime.timedelta(seconds=horizon_range)
@@ -110,6 +112,84 @@ class MarketDB:
                             data=past_data, df='polars')
             # Replace with new data
             new_data = df.filter(pl.col(c.TC_TIMESTEP) >= start_horizon_ts)
+            setattr(self, attr_name, new_data)
+
+    def save_and_drop_past_records(self, timestamp, path_results):
+        """Save market data out of horizon to files and drop the past records.
+
+        Optimized to avoid full scans and duplicate filters on large DataFrames.
+        Assumes TC_TIMESTEP is monotonically increasing (append-only time series),
+        which holds for normal operation. Falls back gracefully when needed.
+        """
+        horizon_range = self.market_config['clearing']['timing']['horizon'][1]
+        start_horizon_ts = timestamp - datetime.timedelta(seconds=horizon_range)
+
+        for file_name, schema in self.files:
+            attr_name, extension = file_name.rsplit('.', 1)
+            df: pl.DataFrame = getattr(self, attr_name)
+
+            # Fast exits for empty frames
+            if df.is_empty():
+                continue
+
+            # Get the time column once
+            ts_col = df.get_column(c.TC_TIMESTEP)
+
+            # If data already within horizon (minimum ts >= start), skip entirely.
+            # For sorted frames, the first element is the minimum.
+            try:
+                # Prefer O(1) first element if sorted; otherwise compute min.
+                is_sorted = getattr(ts_col, "is_sorted", lambda: False)()
+            except Exception:
+                is_sorted = False
+
+            if is_sorted:
+                min_timestep = ts_col[0]
+            else:
+                # Fallback: one-pass aggregation for min
+                min_timestep = df.select(pl.min(c.TC_TIMESTEP)).item()
+
+            if min_timestep is not None and min_timestep >= start_horizon_ts:
+                continue
+
+            # Determine split index (number of rows that are strictly before horizon start)
+            split_idx = None
+            if is_sorted and hasattr(ts_col, "search_sorted"):
+                try:
+                    # search_sorted gives the left insertion index -> count of values < start_horizon_ts
+                    split_idx = int(ts_col.search_sorted(start_horizon_ts, side="left"))
+                except Exception:
+                    split_idx = None
+
+            if split_idx is None:
+                # Fallback: compute count of rows before horizon with a single pass
+                split_idx = int(
+                    df.select((pl.col(c.TC_TIMESTEP) < start_horizon_ts).sum()).item()
+                )
+
+            # If nothing to drop, skip I/O and slicing
+            if split_idx <= 0:
+                continue
+
+            # Slice instead of filtering twice; O(1) view + potential copy on write
+            past_data = df.slice(0, split_idx)
+            new_data = df.slice(split_idx)
+
+            # Save dataframe to file if nonempty (defer folder creation until needed)
+            if past_data.height > 0:
+                path = os.path.join(
+                    path_results,
+                    'markets', self.market_type, self.market_name,
+                    'past_data', attr_name
+                )
+                f.create_folder(path, delete=False)
+                f.save_file(
+                    path=os.path.join(path, f'{attr_name}_{start_horizon_ts.timestamp()}.{extension}'),
+                    data=past_data,
+                    df='polars'
+                )
+
+            # Replace with new data in memory
             setattr(self, attr_name, new_data)
 
     def concat_past_data(self, delete_dir=True):
@@ -153,3 +233,13 @@ class MarketDB:
 
     def set_positions_matched(self, data):
         self.positions_matched = data
+
+    def set_net_cache_for_ts(self, timestamp, mapping: dict):
+        self._net_cache[timestamp] = mapping
+
+    def get_net_energy_for_ts(self, timestamp) -> dict:
+        return self._net_cache.get(timestamp, dict())
+
+    def get_agent_net_for_ts(self, agent_id, timestamp) -> int:
+        cache = self.get_net_energy_for_ts(timestamp)
+        return int(cache.get(agent_id, 0)) if cache else 0
