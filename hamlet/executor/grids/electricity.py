@@ -4,7 +4,8 @@ __license__ = ""
 __maintainer__ = "MarkusDoepfert"
 __email__ = "markus.doepfert@tum.de"
 
-
+import sys, os, ctypes, io
+from contextlib import contextmanager
 import math
 import polars as pl
 import numpy as np
@@ -21,6 +22,61 @@ from hamlet.executor.utilities.grid_restrictions.grid_restriction import GridRes
 
 # This file is in charge of handling electricity grids
 
+@contextmanager
+def suppress_output():
+    # Redirect stdout and stderr
+    stdout_fd = sys.stdout.fileno()
+    stderr_fd = sys.stderr.fileno()
+
+    # Save the original file descriptors
+    saved_stdout_fd = os.dup(stdout_fd)
+    saved_stderr_fd = os.dup(stderr_fd)
+
+    # Open a null file
+    null_fd = os.open(os.devnull, os.O_RDWR)
+
+    # Duplicate the null file to stdout and stderr
+    os.dup2(null_fd, stdout_fd)
+    os.dup2(null_fd, stderr_fd)
+
+    # Try to redirect C-level output (this works on some systems)
+    try:
+        libc = ctypes.CDLL(None)
+        c_stdout = ctypes.c_void_p.in_dll(libc, 'stdout')
+        c_stderr = ctypes.c_void_p.in_dll(libc, 'stderr')
+
+        # Save original pointers
+        stdout_orig = c_stdout.value
+        stderr_orig = c_stderr.value
+
+        # Open null file
+        null_file = ctypes.c_void_p.in_dll(libc, 'devnull')
+
+        # Redirect
+        c_stdout.value = null_file
+        c_stderr.value = null_file
+    except:
+        # If it fails, continue anyway
+        pass
+
+    try:
+        yield
+    finally:
+        # Restore everything
+        os.dup2(saved_stdout_fd, stdout_fd)
+        os.dup2(saved_stderr_fd, stderr_fd)
+
+        # Close saved file descriptors
+        os.close(saved_stdout_fd)
+        os.close(saved_stderr_fd)
+        os.close(null_fd)
+
+        # Try to restore C-level output
+        try:
+            c_stdout.value = stdout_orig
+            c_stderr.value = stderr_orig
+        except:
+            pass
 
 class Electricity(GridBase):
 
@@ -93,15 +149,16 @@ class Electricity(GridBase):
     def _calculate_powerflow(self):
         """Calculates the power flows."""
 
-        match self.method:
-            case 'ac':
-                pp.runpp(self.grid)
-            case 'dc':
-                pp.rundcpp(self.grid)
-            case 'acopf':
-                pp.runopp(self.grid)
-            case 'dcopf':
-                pp.rundcopp(self.grid)
+        with suppress_output():
+            match self.method:
+                case 'ac':
+                    pp.runpp(self.grid)
+                case 'dc':
+                    pp.rundcpp(self.grid)
+                case 'acopf':
+                    pp.runopp(self.grid)
+                case 'dcopf':
+                    pp.rundcopp(self.grid)
 
     def _write_result_to_grid_db(self):
         """Write result from executed grid to grid db object."""

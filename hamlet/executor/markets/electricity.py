@@ -339,16 +339,6 @@ class ElectricityMarket(MarketBase):
 
             # Cast the columns to the correct types
             retailer = f.enforce_schema(c.SCHEMA, retailer)
-            # TODO: Create a general function that enforces dtypes (e.g. from a schema)
-            # retailer = retailer.with_columns(
-            #     [
-            #         pl.col(c.TC_ID_AGENT).cast(pl.Categorical, strict=False),
-            #         pl.col(c.TC_ENERGY_IN).cast(pl.UInt64, strict=False),
-            #         pl.col(c.TC_ENERGY_OUT).cast(pl.UInt64, strict=False),
-            #         pl.col(c.TC_PRICE_PU_IN).cast(pl.Int32, strict=False),
-            #         pl.col(c.TC_PRICE_PU_OUT).cast(pl.Int32, strict=False),
-            #     ]
-            # )
 
             # Add the retailer to the bids and offers
             bids_offers = pl.concat([self.bids_offers, retailer], how='vertical')
