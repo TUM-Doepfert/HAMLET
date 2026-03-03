@@ -36,7 +36,7 @@ electricity:                          # type of grid (needs to match available g
                                       #   - enwg_14a: section 14a of Energy Industry Act (§14a EnWG in DE)
                                       # note: Empty list means don't apply any restriction
 
-    max_iteration: 10                 # maximum number of iteration when iteratively applying restriction
+    max_iteration: 3                 # maximum number of iteration when iteratively applying restriction
 
     enwg_14a:                         # regulation according to section 14a of Energy Industry Act (§14a EnWG in DE)
 
@@ -51,13 +51,13 @@ electricity:                          # type of grid (needs to match available g
         update: 3600                  # update frequency
                                       # unit: s
 
-        grid_fee_base: 0.08           # base grid fees
+        grid_fee_base: 0.0937           # base grid fees
                                       # unit: €/kWh
 
       direct_power_control:           # direct grid control parameters
                                       # https://www.bundesnetzagentur.de/DE/Beschlusskammern/1_GZ/BK6-GZ/2022/BK6-22-300/Beschluss/BK6-22-300_Beschluss_Anlage1.pdf?__blob=publicationFile&v=1
 
-        active: True                  # is the direct power control active?
+        active: False                  # is the direct power control active?
 
         method: ems            # types of direct power control
                                       # options:
