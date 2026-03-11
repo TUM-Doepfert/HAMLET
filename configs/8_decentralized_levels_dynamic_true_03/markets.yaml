@@ -142,7 +142,7 @@ intraday:                             # type and name of the market "type_name" 
                                       #   for the market participants to stick to the market result.
                                       # note: balancing costs are not added to the energy but separate. This needs to
                                       #   be considered when setting the balancing prices.
-        method: fixed                 # how should balancing energy prices be set?
+        method: file                 # how should balancing energy prices be set?
                                       # options:
                                       #   - fixed: prices as defined by 'fixed' parameter
                                       #   - file: prices contained in file provided by 'file' parameter
