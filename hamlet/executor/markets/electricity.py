@@ -608,7 +608,7 @@ class ElectricityMarket(MarketBase):
         retailer = retailer.to_dict()
 
         # Concat all transactions for the given timestep to calculate the net energy
-        transactions = pl.concat([self.transactions_prev, transactions], how='diagonal')
+        transactions = pl.concat([self.transactions_prev, self.transactions, transactions], how='diagonal')
         # Remove retailer from the transactions (as they are not subject to levies and taxes)
         transactions = transactions.filter(~pl.col(c.TC_ID_AGENT).is_in(retailer[c.TC_ID_AGENT].to_list()))
 
