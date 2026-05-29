@@ -410,7 +410,7 @@ class Ev(LinopyComps):
         self.energy_to_full = self.capacity - self.soc  # energy needed to charge to full
 
         # COMMENT IN FOR DESIGN 1
-        # self.energy_to_min_soc = self.capacity * self.scheme['min_soc']['val'] - self.soc * 0.98  # energy needed to charge to min soc
+        # self.energy_to_min_soc = self.capacity * self.scheme['min_soc']['val'] - self.soc  # energy needed to charge to min soc
 
         # Define the charging power variables (depends on availability and v2g)
         if self.availability:
@@ -441,13 +441,15 @@ class Ev(LinopyComps):
         self.comp_type = kwargs['comp_type']
 
         # Define the power variable
-        model = self.define_electricity_variable(model, comp_type=self.comp_type, lower=self.lower, upper=self.upper)
+        model = self.define_electricity_variable(model, comp_type=self.comp_type, lower=self.lower, upper=self.upper)  # COMMENT OUT FOR DESIGN 1
+        # model = self.define_electricity_variable(model, comp_type=self.comp_type, lower=self.target, upper=self.target)  # COMMENT IN FOR DESIGN 1
 
         # Define the target variable
-        model = self._define_target_and_deviations_variables(model)
+        model = self._define_target_and_deviations_variables(model)  # COMMENT OUT FOR DESIGN 1
 
         return model
 
+    # COMMENT OUT FOR DESIGN 1
     def define_constraints(self, model):
 
         # Define the deviation constraint that shows the relationship between the power and the target

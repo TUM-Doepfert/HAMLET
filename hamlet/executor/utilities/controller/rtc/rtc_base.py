@@ -1,5 +1,5 @@
-__author__ = "HodaHamdy"
-__credits__ = "MarkusDoepfert"
+__author__ = "MarkusDoepfert"
+__credits__ = "HodaHamdy"
 __license__ = ""
 __maintainer__ = "MarkusDoepfert"
 __email__ = "markus.doepfert@tum.de"

@@ -203,10 +203,13 @@ class MarketDB:
             # Collect dataframe parts
             df_parts = [getattr(self, attr_name)]  # initialize with current data
             # Add all saved data in files
-            for file_part in os.listdir(path):
-                df = f.load_file(path=os.path.join(path, file_part), df='polars', method='eager', parse_dates=True)
-                df = df.cast(schema)
-                df_parts.append(df)
+            try:
+                for file_part in os.listdir(path):
+                    df = f.load_file(path=os.path.join(path, file_part), df='polars', method='eager', parse_dates=True)
+                    df = df.cast(schema)
+                    df_parts.append(df)
+            except FileNotFoundError:
+                continue
             # If list is nonempty, concatenate and save dataframe
             if df_parts:
                 df = pl.concat(df_parts)

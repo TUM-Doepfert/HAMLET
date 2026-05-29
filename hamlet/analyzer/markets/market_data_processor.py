@@ -127,12 +127,9 @@ class MarketDataProcessor(DataProcessorBase):
               ["timestep","id_agent","side","price_mode","q_net",
                "energy_price","fee_price","total_price"]
         """
-        import numpy as np
-        import pandas as pd
-
         results_summary = {}
 
-        FEE_TYPES = {"grid_fee", "levies"}
+        FEE_TYPES = {"grid", "grid_fee", "levies"}
         BUY, SELL = "buy", "sell"
 
         for scenario_name, results_path in self.path.items():

@@ -1,5 +1,6 @@
 from matplotlib.lines import Line2D
 import matplotlib.pyplot as plt
+from matplotlib.patches import Patch
 import numpy as np
 import os
 import pandas as pd
@@ -72,50 +73,117 @@ class GridPlotter(PlotterBase):
         return fig
 
     @decorator_plot_function
-    def plot_load_duration_curve(self, absolute: bool = False, power: int = 1, limit: int = None, max_loading: int = 100, **kwargs):
+    def plot_load_duration_curve(
+            self,
+            absolute: bool = False,
+            power: int = 1,
+            limit: int = None,
+            max_loading: int | None = None,
+            savepath: str = "./figures/load_duration_curve.pdf",
+            dpi: int = 300,
+            colors: dict | None = None,
+            **kwargs,
+    ):
         """
         Plot load duration curves for all scenarios.
-
-        Returns:
-            dict: A dictionary with scenario names as keys and matplotlib Figure objects as values.
         """
-        ldc_dict = super().get_plotting_data(data_name='electricity_transformer_loading')
-        result_figs = {}
+        ldc_dict = super().get_plotting_data(data_name="electricity_transformer_loading")
 
         # Combine transformer loading data from all scenarios
         ldc = pd.concat(ldc_dict.values(), axis=1)
+        cols = [str(c) for c in ldc.columns]
+        ldc.columns = cols
+
         if absolute:
             ldc = ldc.abs().apply(lambda x: x.sort_values(ascending=False).values)
-            print(f"Times per year with load above {max_loading}%: {(ldc > max_loading).sum().to_dict()}")
+            if max_loading:
+                print(f"Times per year with load above {max_loading}%: {(ldc > max_loading).sum().to_dict()}")
         else:
             ldc = ldc.apply(lambda x: x.sort_values(ascending=False).values)
-
 
         ldc *= power
         ldc.reset_index(drop=True, inplace=True)
 
-        if limit:
+        if limit is not None:
             if limit > 0:
                 ldc = ldc.head(limit)
             elif limit < 0:
                 ldc = ldc.tail(-limit)
 
-        # Create a single plot
-        fig, ax = plt.subplots(figsize=(10, 6), layout="constrained")
-        ylabel = 'Loading Percentage [%]' if power == 1 else f'Loading Percentage x {power} [%]'
-        ldc.plot(
-            ax=ax,
-            xlabel='',
-            ylabel=ylabel,
-            title='Load Duration Curve',
-            alpha=0.5,
+        if colors is None:
+            colors = {c: None for c in cols}
+
+        # Cycle through line styles
+        line_styles = ["-", "--", "-.", ":"]
+        scenario_linestyles = {
+            scenario: line_styles[i % len(line_styles)]
+            for i, scenario in enumerate(cols)
+        }
+
+        fig, ax = plt.subplots(figsize=(14, 10), layout="constrained")
+
+        ylabel = "Loading Percentage [%]" if power == 1 else f"Loading Percentage x {power} [%]"
+
+        for scenario in cols:
+            ax.plot(
+                ldc.index,
+                ldc[scenario],
+                label=scenario,
+                color=colors.get(scenario, None),
+                linestyle=scenario_linestyles[scenario],
+                linewidth=1.5,
+                alpha=0.7,
+                solid_capstyle="round",
+                dash_capstyle="round",
+                zorder=3,
+            )
+
+        ax.set_xlabel("", fontsize=14)
+        ax.set_ylabel(ylabel, fontsize=14)
+        ax.tick_params(axis='x', labelsize=14)
+        ax.tick_params(axis='y', labelsize=14)
+
+        grid_c = "#D7D7D7"
+        threshold_c = "#8A8A8A"
+
+        ax.grid(True, axis="y", color=grid_c, linewidth=0.7, alpha=0.7, zorder=0)
+        ax.grid(True, axis="x", color=grid_c, linewidth=0.7, alpha=0.7, zorder=0)
+        # ax.grid(False, axis="x")
+
+        # if absolute:
+        #     ax.axhline(
+        #         max_loading * power,
+        #         linewidth=1.1,
+        #         color=threshold_c,
+        #         linestyle="--",
+        #         alpha=0.8,
+        #         zorder=1,
+        #     )
+
+        ax.margins(x=0.01)
+        ax.set_xlim(left=0, right=len(ldc) - 1)
+
+        legend = ax.legend(
+            loc="upper right",
+            ncol=2,
+            frameon=True,
+            framealpha=0.95,
+            edgecolor="#2F2F2F",
+            fontsize=14,
+            handlelength=2.8,
+            columnspacing=1.2,
+            borderpad=0.5,
+            labelspacing=0.5,
         )
 
-        # Tighten layout and display the plot
-        fig.tight_layout()
+        for line in legend.get_lines():
+            line.set_linewidth(2.4)
+
+        os.makedirs(os.path.dirname(savepath), exist_ok=True)
+        fig.savefig(savepath, dpi=dpi, bbox_inches="tight")
         plt.show()
 
-        return result_figs
+        return fig
 
     @decorator_plot_function
     def plot_power_boxplot(self, absolute: bool = False, power: int = 1, operational: float = 0.15, hours_above: float = 1, **kwargs):
@@ -216,6 +284,7 @@ class GridPlotter(PlotterBase):
             hours_above: float = 1.0,
             savepath: str = "./figures/power_flow.pdf",
             dpi: int = 300,
+            colors: dict | None = None,
             **kwargs,
     ):
         power_dict = super().get_plotting_data(data_name="electricity_transformer_loading")
@@ -225,23 +294,47 @@ class GridPlotter(PlotterBase):
             power_data = power_data.abs()
         power_data = power_data * power
 
-        cols = list(power_data.columns)
+        cols = [str(c) for c in power_data.columns]
+        power_data.columns = cols
+
         threshold = 100.0 * hours_above
         op_q = 1.0 - operational
 
         summary_df = pd.DataFrame(
             {
                 "Peak Load [%]": power_data.max(),
+                "Median Load [%]": power_data.median(),
                 "Operational Load [%]": power_data.quantile(op_q),
-                f"Time > {int(threshold)}% [%]": (power_data > threshold).sum() / power_data.shape[0] * 100,
+                f"Time > {int(threshold)}% [%]": round((power_data > threshold).sum() / power_data.shape[0] * 100).astype(int),
             }
         ).T
 
-        summary_int = summary_df.copy()
-        summary_int.loc["Peak Load [%]"] = np.rint(summary_int.loc["Peak Load [%]"]).astype(int)
-        summary_int.loc["Operational Load [%]"] = np.rint(summary_int.loc["Operational Load [%]"]).astype(int)
-        summary_int.loc[f"Time > {int(threshold)}% [%]"] = summary_int.loc[f"Time > {int(threshold)}% [%]"].round(1)
-        summary_str = summary_int.applymap(lambda v: f"{int(v)}")
+        summary_display = summary_df.copy()
+        summary_display.loc["Peak Load [%]"] = np.rint(summary_display.loc["Peak Load [%]"]).astype(int)
+        summary_display.loc["Median Load [%]"] = np.rint(summary_display.loc["Median Load [%]"]).astype(int)
+        summary_display.loc["Operational Load [%]"] = np.rint(summary_display.loc["Operational Load [%]"]).astype(int)
+        summary_display.loc[f"Time > {int(threshold)}% [%]"] = summary_display.loc[
+            f"Time > {int(threshold)}% [%]"
+        ]
+
+        def _fmt(v, row_name):
+            # if row_name == f"Time > {int(threshold)}% [%]":
+            #     return f"{v:.1f}"
+            return f"{int(v)}"
+
+        summary_str = summary_display.copy()
+        for row in summary_str.index:
+            summary_str.loc[row] = summary_str.loc[row].map(lambda v, r=row: _fmt(v, r))
+
+        # fallback colors if none provided
+        if colors is None:
+            colors = {c: "#DCE9F7" for c in cols}
+
+        # style defaults
+        edge = "#2F2F2F"
+        whisk = "#6B6B6B"
+        grid = "#C9C9C9"
+        threshold_color = "#8A8A8A"
 
         # Figure layout
         fig = plt.figure(figsize=(14, 7), layout="constrained")
@@ -251,7 +344,6 @@ class GridPlotter(PlotterBase):
         ax_tbl = fig.add_subplot(gs[1])
         ax_tbl.axis("off")
 
-        # Boxplot style (neutral base + one accent)
         data = [power_data[c].dropna().to_numpy() for c in cols]
         box = ax.boxplot(
             data,
@@ -262,74 +354,85 @@ class GridPlotter(PlotterBase):
             whis=1.5,
         )
 
-        # Colors (best practice: neutral, print friendly)
-        box_face = "#DCE9F7"  # light desaturated blue
-        edge = "#2F2F2F"  # near black
-        whisk = "#6B6B6B"  # grey
-        grid = "#C9C9C9"  # light grey
-        accent = "#E69F00"  # orange (Okabe Ito palette)
+        # scenario-specific box colors
+        for i, b in enumerate(box["boxes"]):
+            scenario = cols[i]
+            facecolor = colors.get(scenario, "#DCE9F7")
+            b.set(facecolor=facecolor, edgecolor=edge, linewidth=1.0, alpha=0.7)
 
-        for b in box["boxes"]:
-            b.set(facecolor=box_face, edgecolor=edge, linewidth=1.0)
         for m in box["medians"]:
             m.set(color=edge, linewidth=1.6)
+
         for w in box["whiskers"]:
             w.set(color=whisk, linewidth=1.0)
+
         for c in box["caps"]:
             c.set(color=whisk, linewidth=1.0)
-        for f in box["fliers"]:
-            f.set(marker="o", markersize=5, markerfacecolor="none", markeredgecolor="#4D4D4D", alpha=0.7)
 
-        # Axes cleanup
-        #ax.set_title("Transformer Power")
+        for f in box["fliers"]:
+            f.set(
+                marker="o",
+                markersize=4,
+                markerfacecolor="none",
+                markeredgecolor="#4D4D4D",
+                alpha=0.6,
+            )
+
         ylabel = "Loading Percentage [%]" if power == 1 else f"Loading Percentage x {power} [%]"
         ax.set_ylabel(ylabel)
 
-        ax.grid(True, axis="y", color=grid, linewidth=0.8, alpha=0.6)
+        ax.grid(True, axis="y", color=grid, linewidth=0.7, alpha=0.7)
         ax.grid(False, axis="x")
 
-        #ax.spines["top"].set_visible(False)
-        #ax.spines["right"].set_visible(False)
+        ax.axhline(threshold, linewidth=1.2, color=threshold_color, linestyle="--", zorder=0)
 
-        # Reference line for threshold
-        ax.axhline(threshold, linewidth=1.2, color="#8A8A8A", linestyle="--", zorder=0)
-
-        # Operational load triangles aligned to box centers (1..n)
+        # operational-load markers in matching scenario colors
         x = np.arange(1, len(cols) + 1)
         y = summary_df.loc["Operational Load [%]", cols].to_numpy(dtype=float)
-        ax.scatter(
-            x,
-            y,
-            marker="^",
-            s=55,
-            facecolor=accent,
-            edgecolor=edge,
-            linewidth=0.8,
-            zorder=5,
-        )
+        for xi, yi, scenario in zip(x, y, cols):
+            ax.scatter(
+                xi,
+                yi,
+                marker="^",
+                s=55,
+                facecolor="#B0B0B0",
+                edgecolor=edge,
+                linewidth=0.8,
+                zorder=5,
+            )
 
-        # Compact legend with proxy handles
         handles = [
-            Line2D([0], [0], marker="^", linestyle="None", markerfacecolor=accent, markeredgecolor=edge, markersize=8,
-                   label=f"Operational load (q={op_q:.2f})"),
-            Line2D([0], [0], color="#8A8A8A", linestyle="--", linewidth=1.2, label=f"Threshold {int(threshold)}%"),
+            Line2D(
+                [0], [0],
+                marker="^",
+                linestyle="None",
+                markerfacecolor="#B0B0B0",
+                markeredgecolor=edge,
+                markersize=8,
+                label=f"Operational load (q={op_q:.2f})",
+            ),
+            Line2D(
+                [0], [0],
+                color=threshold_color,
+                linestyle="--",
+                linewidth=1.2,
+                label=f"Threshold {int(threshold)}%",
+            ),
         ]
         ax.legend(handles=handles, loc="upper left", frameon=True, framealpha=0.95)
 
-        # Table below with headers and subtle styling
         tbl = ax_tbl.table(
             cellText=summary_str[cols].values,
             rowLabels=summary_str.index,
-            #colLabels=[str(c) for c in cols],
+            # colLabels=[str(c) for c in cols],
             loc="center",
             cellLoc="center",
             rowLoc="left",
         )
         tbl.auto_set_font_size(False)
-        tbl.set_fontsize(9)
+        tbl.set_fontsize(11)
         tbl.scale(1.0, 1.25)
 
-        # Style table cells
         header_color = "#F0F0F0"
         zebra_a = "#FFFFFF"
         zebra_b = "#FAFAFA"
@@ -338,150 +441,279 @@ class GridPlotter(PlotterBase):
             cell.set_edgecolor("#B5B5B5")
             cell.set_linewidth(0.8)
 
-            # Header row is r == 0 when using colLabels
             cell.set_facecolor(zebra_a if r % 2 == 1 else zebra_b)
-
-            # Row label column has c == -1
             if c == -1:
                 cell.set_text_props(ha="left", color=edge)
 
         plt.show()
-        # Check if path exists
+
         os.makedirs(os.path.dirname(savepath), exist_ok=True)
-        fig.savefig(savepath, dpi=dpi)
-        return fig
-
-    @decorator_plot_function
-    def plot_redispatch_paper(self, power: float = 0.4, savepath: str = "figures/redispatch.pdf", dpi: int = 300, **kwargs):
-        redispatch_dict = super().get_plotting_data(data_name="electricity_transformer_loading")
-
-        redispatch = pd.concat(redispatch_dict.values(), axis=1).ffill() / 100
-
-        # Take out all values that are below -1 and 1
-        redispatch = redispatch[(redispatch < -1) | (redispatch > 1)].fillna(0)
-        redispatch[redispatch > 1] -= 1
-        redispatch[redispatch < -1] += 1
-
-        redispatch *= 0.4 # MW per % loading
-
-        # Convert to energy
-        time_diff_hours = redispatch.index.to_series().diff().dt.total_seconds().bfill() / 3600.0
-        redispatch = redispatch.mul(time_diff_hours.values, axis=0)  # MWh
-
-        # Compute redispatch summary
-        summary_df = pd.DataFrame({
-            "Positive Redispatch [MWh]": redispatch.clip(lower=0).sum(),
-            "Negative Redispatch [MWh]": redispatch.clip(upper=0).abs().sum(),
-            "Total Redispatch [MWh]": redispatch.abs().sum(),
-        }).T
-
-        # Plot
-        fig, ax = plt.subplots(figsize=(10, 6), layout="constrained")
-        summary_df.iloc[:2].T.plot.bar(
-            ax=ax,
-            ylabel='Redispatch Energy [MWh]',
-            title='Positive and Negative Redispatch Energy per Scenario',
-            alpha=0.7,
-            stacked=True,
-        )
-        # Add total redispatch values on top of bars
-        for i, scenario in enumerate(summary_df.columns):
-            total = summary_df.loc["Total Redispatch [MWh]", scenario]
-            ax.text(i, summary_df.iloc[:2][scenario].sum() + 0.02 * summary_df.iloc[:2][scenario].sum(),
-                    f"{total:.1f}", ha='center', va='bottom', fontsize=9)
-
-        plt.legend(loc='upper left', frameon=True)
-
-        plt.show()
-        # Check if path exists
-        os.makedirs(os.path.dirname(savepath), exist_ok=True)
-        fig.savefig(savepath, dpi=dpi)
+        fig.savefig(savepath, dpi=dpi, bbox_inches="tight")
         return fig
 
     @decorator_plot_function
     def plot_redispatch_paper(
             self,
             power: float = 0.4,
-            operational: float = 0.15,  # unused here, keep if your decorator expects it
             hours_above: float = 1.0,
             savepath: str = "figures/redispatch.pdf",
             dpi: int = 300,
+            colors: dict | None = None,
             **kwargs,
     ):
-        # If this is derived from transformer loading, keep it; otherwise replace data_name accordingly.
         redispatch_dict = super().get_plotting_data(data_name="electricity_transformer_loading")
         loading = pd.concat(redispatch_dict.values(), axis=1).ffill() / 100.0  # p.u.
 
-        thr = 1.0 * hours_above  # 1.0 -> 100% loading, 1.2 -> 120%
-        # Only keep excursions beyond +/-thr, then remove the threshold offset
+        cols = [str(c) for c in loading.columns]
+        loading.columns = cols
+
+        if colors is None:
+            colors = {c: "#DCE9F7" for c in cols}
+
+        thr = 1.0 * hours_above  # 1.0 -> 100%, 1.2 -> 120%
+
+        # Keep only excursions beyond threshold and subtract the threshold offset
         excess = loading.where((loading < -thr) | (loading > thr), 0.0)
         excess = excess.where(excess == 0.0, excess - np.sign(excess) * thr)
 
         # Convert to MW proxy and then to MWh
         excess_mw = excess * power
+
         dt_h = loading.index.to_series().diff().dt.total_seconds().bfill().to_numpy() / 3600.0
         excess_mwh = excess_mw.mul(dt_h, axis=0)
 
         # Summary per scenario
-        summary_df = pd.DataFrame({
-            "Positive Redispatch": excess_mwh.clip(lower=0).sum(),
-            "Negative Redispatch": excess_mwh.clip(upper=0).abs().sum(),
-            "Total Redispatch": excess_mwh.abs().sum(),
-        }).T
+        summary_df = pd.DataFrame(
+            {
+                "Demand reduction": excess_mwh.clip(lower=0).sum(),
+                "PV curtailment": excess_mwh.clip(upper=0).abs().sum(),
+                "Total Redispatch": excess_mwh.abs().sum(),
+            }
+        ).T
 
-        # --- Styling knobs (paper-like) ---
-        c_pos = "#0072B2"  # Okabe-Ito blue
-        c_neg = "#E69F00"  # Okabe-Ito orange
+        # Styling
         grid_c = "#C9C9C9"
         edge_c = "#2F2F2F"
+        neg_hatch = "//"
+        pos_alpha = 0.7
+        neg_alpha = 0.45
 
-        fig, ax = plt.subplots(figsize=(14, 7), layout="constrained")
+        fig, ax = plt.subplots(figsize=(14, 10), layout="constrained")
 
-        # Stacked bars (keep as requested), but no alpha and controlled colors
-        plot_data = summary_df.loc[["Positive Redispatch", "Negative Redispatch"]].T
-        plot_data.plot.bar(
-            ax=ax,
-            stacked=True,
-            width=0.62,
-            color=[c_pos, c_neg],
-            edgecolor="none",
+        x = np.arange(len(cols))
+        width = 0.62
+
+        pos_vals = summary_df.loc["Demand reduction", cols].to_numpy(dtype=float)
+        neg_vals = summary_df.loc["PV curtailment", cols].to_numpy(dtype=float)
+        total_vals = summary_df.loc["Total Redispatch", cols].to_numpy(dtype=float)
+
+        # Positive redispatch bars
+        pos_bars = []
+        for i, scenario in enumerate(cols):
+            bar = ax.bar(
+                x[i],
+                pos_vals[i],
+                width=width,
+                color=colors.get(scenario, "#DCE9F7"),
+                edgecolor=edge_c,
+                linewidth=0.8,
+                alpha=pos_alpha,
+                label="Demand reduction" if i == 0 else None,
+                zorder=3,
+            )
+            pos_bars.append(bar)
+
+        # Negative redispatch stacked on top, same color but lighter + hatch
+        neg_bars = []
+        for i, scenario in enumerate(cols):
+            bar = ax.bar(
+                x[i],
+                neg_vals[i],
+                width=width,
+                bottom=pos_vals[i],
+                color=colors.get(scenario, "#DCE9F7"),
+                edgecolor=edge_c,
+                linewidth=0.8,
+                alpha=neg_alpha,
+                hatch=neg_hatch,
+                label="PV curtailment" if i == 0 else None,
+                zorder=3,
+            )
+            neg_bars.append(bar)
+
+        ax.set_ylabel("Redispatch energy [MWh]", fontsize=14)
+        ax.set_xticks(x)
+        ax.set_xticklabels(cols, fontsize=14)
+        ax.tick_params(axis='y', labelsize=14)
+
+        ax.grid(True, axis="y", color=grid_c, linewidth=0.7, alpha=0.7, zorder=0)
+        ax.grid(False, axis="x")
+        ax.tick_params(axis="x", labelrotation=0)
+
+        legend_handles = [
+            Patch(
+                facecolor="#B0B0B0",
+                edgecolor=edge_c,
+                linewidth=0.8,
+                alpha=pos_alpha,
+                label="Demand reduction",
+            ),
+            Patch(
+                facecolor="#B0B0B0",
+                edgecolor=edge_c,
+                linewidth=0.8,
+                alpha=neg_alpha,
+                hatch=neg_hatch,
+                label="PV curtailment",
+            ),
+        ]
+
+        ax.legend(
+            handles=legend_handles,
+            loc="upper left",
+            frameon=True,
+            framealpha=0.95,
+            edgecolor=edge_c,
+            fontsize=14,
         )
 
-        # Labels: avoid big title if your PDF is minimal; keep it short if needed
-        ax.set_title("")  # or "Redispatch energy" if you want a title
-        #ax.set_xlabel("Market design")
-        ax.set_ylabel("Redispatch energy")
-
-        # Clean axes
-        ax.grid(True, axis="y", color=grid_c, linewidth=0.8, alpha=0.45)
-        ax.grid(False, axis="x")
-        #ax.spines["top"].set_visible(False)
-        #ax.spines["right"].set_visible(False)
-
-        # Reduce tick label clutter
-        ax.tick_params(axis="x", labelrotation=0)
-        ax.tick_params(axis="y")
-
-        # Legend (tight, PDF-like)
-        ax.legend(loc="upper left", frameon=True, framealpha=0.95, edgecolor=edge_c)
-
-        # Total labels on top of stacked bars (rounded like paper)
-        totals = summary_df.loc["Total Redispatch"].to_numpy(dtype=float)
-        heights = plot_data.sum(axis=1).to_numpy(dtype=float)
-        for i, (total, h) in enumerate(zip(totals, heights)):
+        # Total labels on top
+        heights = pos_vals + neg_vals
+        y_offset = max(heights) * 0.015 if len(heights) and max(heights) > 0 else 0.5
+        for i, (total, h) in enumerate(zip(total_vals, heights)):
             ax.text(
-                i,
-                h + max(heights) * 0.015,
+                x[i],
+                h + y_offset,
                 f"{total:.1f}" if total < 100 else f"{total:.0f}",
                 ha="center",
                 va="bottom",
-                fontsize=9,
+                fontsize=14,
                 color=edge_c,
             )
 
         os.makedirs(os.path.dirname(savepath), exist_ok=True)
         fig.savefig(savepath, dpi=dpi, bbox_inches="tight")
         plt.show()
+        return fig
+
+    @decorator_plot_function
+    def plot_carbon_reduction(
+            self,
+            carbon_ts: pd.Series | pd.DataFrame,
+            power: float = 0.4,
+            unit: str = "total",
+            savepath: str = "./figures/carbon_reduction.pdf",
+            dpi: int = 300,
+            colors: dict | None = None,
+            **kwargs,
+    ):
+        power_dict = super().get_plotting_data(data_name="electricity_transformer_loading")
+        power_data = pd.concat(power_dict.values(), axis=1)
+
+        cols = [str(c) for c in power_data.columns]
+        power_data.columns = cols
+
+        if colors is None:
+            colors = {c: "#DCE9F7" for c in cols}
+
+        # Normalize carbon_ts to a Series
+        if isinstance(carbon_ts, pd.DataFrame):
+            if carbon_ts.shape[1] == 1:
+                carbon_ts = carbon_ts.iloc[:, 0]
+            else:
+                raise ValueError(
+                    "carbon_ts must be a pandas Series or a one-column DataFrame."
+                )
+
+        if not isinstance(carbon_ts, pd.Series):
+            raise TypeError("carbon_ts must be a pandas Series or a one-column DataFrame.")
+
+        carbon_ts = carbon_ts.copy()
+
+        # Convert loading [%] to MW proxy
+        power_data = power_data * power / 100.0
+
+        # Convert to energy [MWh]
+        time_diff_hours = power_data.index.to_series().diff().dt.total_seconds().bfill() / 3600.0
+        energy = power_data.mul(time_diff_hours.to_numpy(), axis=0)
+
+        # Align carbon time series to energy index if needed
+        if not carbon_ts.index.equals(energy.index):
+            carbon_ts = carbon_ts.reindex(energy.index)
+
+        if carbon_ts.isna().any():
+            if isinstance(carbon_ts.index, pd.DatetimeIndex):
+                carbon_ts = carbon_ts.interpolate(method="time").bfill().ffill()
+            else:
+                carbon_ts = carbon_ts.interpolate().bfill().ffill()
+
+        # Compute carbon emissions
+        carbon = energy.mul(carbon_ts.to_numpy(), axis=0)
+
+        if unit == "specific":
+            carbon_total = carbon.sum() / energy.sum()
+        else:
+            carbon_total = carbon.sum() / 1000.0  # kg -> tons
+
+        edge = "#2F2F2F"
+        grid = "#C9C9C9"
+        fontsize = kwargs.get("fontsize", 10)
+
+        fig, ax = plt.subplots(figsize=kwargs.get("figsize", (10, 4)), layout="constrained")
+
+        x = np.arange(len(cols))
+        vals = carbon_total[cols].to_numpy(dtype=float)
+
+        bars = ax.bar(
+            x,
+            vals,
+            width=0.62,
+            color=[colors.get(c, "#DCE9F7") for c in cols],
+            edgecolor=edge,
+            linewidth=0.8,
+            alpha=0.7,
+            zorder=3,
+        )
+
+        if unit == "specific":
+            ax.set_ylabel("Net Carbon Intensity", fontsize=fontsize)
+        else:
+            ax.set_ylabel("Net Carbon Emissions [tons]", fontsize=fontsize)
+
+        ax.set_xlabel("")
+        ax.set_xticks(x)
+        ax.set_xticklabels(cols, fontsize=fontsize)
+        ax.tick_params(axis="y", labelsize=fontsize)
+
+        ax.grid(True, axis="y", color=grid, linewidth=0.7, alpha=0.7, zorder=0)
+        ax.grid(False, axis="x")
+        ax.set_axisbelow(True)
+
+        # Relative change vs design 1
+        reference = vals[0] if len(vals) > 0 else np.nan
+        y_offset = max(np.abs(vals)) * 0.015 if len(vals) > 0 else 0.0
+
+        for i, value in enumerate(vals):
+            if i == 0 or not np.isfinite(reference) or reference == 0:
+                continue
+
+            rel_change = (value / reference - 1.0) * 100.0
+            label = f"{rel_change:+.1f}%"
+
+            ax.text(
+                x[i],
+                value + y_offset,
+                label,
+                ha="center",
+                va="bottom",
+                fontsize=fontsize,
+                color=edge,
+            )
+
+        os.makedirs(os.path.dirname(savepath), exist_ok=True)
+        fig.savefig(savepath, dpi=dpi, bbox_inches="tight")
+        plt.show()
+
         return fig
 
     @decorator_plot_function

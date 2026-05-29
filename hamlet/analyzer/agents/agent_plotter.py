@@ -40,6 +40,7 @@ class AgentPlotter(PlotterBase):
                 if dates:
                     meters_df = meters_df.loc[dates[0]:dates[1]]
                 # Filter and plot the data
+                print(meters_df.sum().round(1))
                 meters_df.drop(columns='total').plot.area(ax=ax, linewidth=0)
                 meters_df['total'].plot.line(
                     ax=ax, color='black', linewidth=1, alpha=0.5, linestyle='--', label='total'
@@ -56,7 +57,7 @@ class AgentPlotter(PlotterBase):
         return fig
 
     @decorator_plot_function
-    def plot_load_duration_curve(self, absolute: bool = False, energy_types: list = None, **kwargs):
+    def plot_load_duration_curve(self, absolute: bool = False, energy_types: list = None, dates: list = None, **kwargs):
         """
         Generate area plots of meter data for all scenarios.
 
@@ -88,6 +89,9 @@ class AgentPlotter(PlotterBase):
                 if energy_types:
                     if energy_type not in energy_types:
                         continue
+                # Apply date filtering if dates are provided
+                if dates:
+                    meters_df = meters_df.loc[dates[0]:dates[1]]
                 # Sort the 'total' column in descending order
                 if absolute:
                     sorted_load = meters_df['total'].round(1).abs().sort_values(ascending=False)

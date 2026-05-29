@@ -72,6 +72,14 @@ class FbcBase(ControllerBase):
         # Obtain the solution values
         solution = self.get_solution()
 
+        # TODO: Add up all slacks and print if they are not 0
+        for key, val in solution.items():
+            if key.endswith('_slack'):
+                total_slack = sum(np.array(val).round())
+                if total_slack > 0:
+                    print(f'Warning: Total slack for {key} is {total_slack}')
+                    print(val)
+
         # Update setpoints
         self.setpoints = self.update_setpoints(solution)
 
