@@ -45,16 +45,16 @@ intraday:                             # type and name of the market "type_name" 
                                       #       unit: seconds
 
 
-      opening: 900                    # when does the first auction occur after the first delivery period
+      opening: 3600                    # when does the first auction occur after the first delivery period
                                       # unit: seconds
 
       horizon: [0, 86400]             # horizon of the market clearings (at what time range is energy delivered?)
                                       # unit: seconds
 
-      duration: 900                   # duration of one energy delivery period
+      duration: 3600                   # duration of one energy delivery period
                                       # unit: seconds
 
-      frequency: 900                  # how often is ex-ante market clearing executed?
+      frequency: 3600                  # how often is ex-ante market clearing executed?
                                       # unit: seconds
 
       closing: 0                    # when does the last auction occur before the delivery period

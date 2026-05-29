@@ -4,9 +4,9 @@ from hamlet import Creator, Executor, Analyzer
 name = "1_centralized_uniform_uniform_false"
 
 # DON'T FORGET TO COMMENT IN THE PARTS IN THE COMPONENTS RTC
-#input('Make sure you have set the RTC parameters in the components. Press Enter to continue...')
+input('Make sure you have set the RTC parameters in the components. Press Enter to continue...')
 
-method = 'cmd' # 'cmd' or 'pycharm'
+method = 'pycharm' # 'cmd' or 'pycharm'
 match method:
     case 'pycharm':
         # Define paths relative to the current script location
@@ -27,7 +27,7 @@ match method:
         raise ValueError(f'Method {method} not recognized')
 
 # Create scenario, run executor, analyze results
-# Creator(path_configs).new_scenario_from_files()
+Creator(path_configs).new_scenario_from_files()
 Executor(path_scenario, num_workers=1).run()
 #sim = Analyzer({name: path_results})
 #sim.agents.plot_all_meters_data()
