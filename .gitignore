@@ -136,3 +136,12 @@ scripts
 # for macbook
 **/.DS_Store
 .Rhistory
+
+# --- Large data artifacts (excluded from git; preserved on disk) ---
+# Zip archives
+*.zip
+# Paper results tree (multi-GB)
+results_paper/
+# Large regenerable analysis outputs (>5MB CSVs)
+total_balancing_*.csv
+paper_plots/sell.csv
