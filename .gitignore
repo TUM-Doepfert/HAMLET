@@ -145,3 +145,9 @@ results_paper/
 # Large regenerable analysis outputs (>5MB CSVs)
 total_balancing_*.csv
 paper_plots/sell.csv
+
+# Claude Code local settings (personal, machine-local)
+.claude/settings.local.json
+
+# probe raw solver log (noise)
+spikes/probe_run.log
