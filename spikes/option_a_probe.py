@@ -38,14 +38,22 @@ except Exception:
 
 # ------------------------------------------------------------------ config
 SCENARIO = os.path.abspath("scenarios/1_centralized_uniform_uniform_false")
-SOLVER = "highs"
+SOLVER = os.environ.get("PROBE_SOLVER", "highs")   # 'highs' or 'gurobi'
 S_RATED = 400_000.0          # 400 kVA transformer, W (DC -> real power); confirmed sn_mva=0.4
-S_UNCON = 1e12               # effectively unconstrained
+S_UNCON = 1e7                # effectively unconstrained (10 MW >> ~0.5 MW peak; avoids 1e12 bad scaling)
 EURE7_TO_EUR = 1e-7
 INT_TO_EUR_KWH = 1e-4        # internal price unit -> EUR/kWh
-P_UNMET = 1e5                # gen-slack / EV-target / comfort penalty  (= 10 EUR/kWh VOLL)
+P_UNMET = 1e5                # fallback flat gen-slack penalty  (= 10 EUR/kWh) when no VOLL profile given
 P_SPILL = 1.0                # load-slack (curtailed/spilled generation) — near-free, breaks ties
 VOLL_EUR_KWH = P_UNMET * INT_TO_EUR_KWH
+
+# --- VOLL (Kachirayil et al. 2025, Applied Energy): residential, temporally scaled by SLP ---
+VOLL_2017 = {"low": 7.75, "med": 11.03, "high": 14.01}         # EUR/kWh, their low/med/high German counties
+CPI_2017_2023 = 1.22                                            # German CPI (Destatis 2020=100): 95.9 -> 116.7
+VOLL_2023 = {k: round(v * CPI_2017_2023, 2) for k, v in VOLL_2017.items()}
+HEAT_BACKUP_EUR_KWH = 0.10     # unserved HEAT priced at gas-boiler backup fuel, NOT electrical VOLL
+def to_int(eur_kwh):           # EUR/kWh -> internal objective units (EURe7/Wh)
+    return eur_kwh / INT_TO_EUR_KWH
 
 ENERGY_SUFFIX = {
     c.ET_ELECTRICITY: (f"_{c.ET_ELECTRICITY}", f"_{c.ET_ELECTRICITY}_{c.PF_IN}", f"_{c.ET_ELECTRICITY}_{c.PF_OUT}"),
@@ -123,6 +131,66 @@ def make_forecast(adb, tt, chosen_ts):
     return adb.forecaster.make_all_forecasts(tt_slice), chosen
 
 
+def slp_scale_profile(agents):
+    """Aggregate residential inflexible-load profile -> SLP_t / SLP_avg (H25-shaped, measured NS_Last).
+    SLP_avg = mean over the 2023 simulated year. Returns pl.DataFrame(timestamp, scale)."""
+    total, idx = None, None
+    for aid, adb in agents.items():
+        ts = _ts(adb.timeseries)
+        if idx is None:
+            idx = ts.select(c.TC_TIMESTAMP)
+        for pid, p in adb.plants.items():
+            if p["type"] == c.P_INFLEXIBLE_LOAD:
+                col = f"{pid}_{c.ET_ELECTRICITY}"
+                if col in ts.columns:
+                    arr = ts[col].fill_null(0).to_numpy().astype(float)
+                    total = arr if total is None else total + arr
+    df = idx.with_columns(pl.Series("agg", total))
+    yr = df.filter((pl.col(c.TC_TIMESTAMP) >= pd.Timestamp("2023-01-01", tz="UTC")) &
+                   (pl.col(c.TC_TIMESTAMP) < pd.Timestamp("2024-01-01", tz="UTC")))
+    slp_avg = float(yr["agg"].mean())
+    return df.with_columns((pl.col("agg") / slp_avg).alias("scale")).select(c.TC_TIMESTAMP, "scale")
+
+
+def voll_window_series(slp_df, start, timesteps, dt, voll_base_eur):
+    """VOLL_t = voll_base * SLP_t/SLP_avg for the window's hours -> pd.Series of internal penalties."""
+    H = len(timesteps)
+    end = start + H * dt
+    win = (slp_df.filter((pl.col(c.TC_TIMESTAMP) >= start) & (pl.col(c.TC_TIMESTAMP) < end))
+           .sort(c.TC_TIMESTAMP).head(H))
+    scale = win["scale"].to_numpy()
+    if len(scale) < H:                       # pad at series end if needed
+        scale = np.concatenate([scale, np.full(H - len(scale), scale[-1] if len(scale) else 1.0)])
+    return pd.Series(to_int(voll_base_eur) * scale, index=timesteps)
+
+
+def elec_demand_kwh(agents, forecasts, dt_h):
+    """Total electrical demand that must be served over the given window forecasts (EENS denominator):
+    inflexible load + heat-pump electricity (heat+dhw thermal / COP) + EV driving energy. In kWh."""
+    total_wh = 0.0
+    for aid, adb in agents.items():
+        fc = forecasts[aid]
+        cop = None
+        heat_dhw = np.zeros(fc.height)
+        for pid, p in adb.plants.items():
+            t = p["type"]
+            if t == c.P_INFLEXIBLE_LOAD:
+                total_wh += float(np.asarray(fc[f"{pid}_{c.ET_ELECTRICITY}"]).astype(float).sum()) * dt_h
+            elif t == c.P_HEAT:
+                heat_dhw = heat_dhw + np.asarray(fc[f"{pid}_{c.ET_HEAT}"]).astype(float)
+            elif t == c.P_DHW:
+                heat_dhw = heat_dhw + np.asarray(fc[f"{pid}_dhw"]).astype(float)
+            elif t == c.P_HP:
+                cop = np.asarray(fc[f"{pid}_{c.S_COP}_{c.P_HEAT}"]).astype(float) * c.COP100_TO_COP
+            elif t == c.P_EV:
+                total_wh += float(np.asarray(fc[f"{pid}_energy_consumed"]).astype(float).sum())
+        if cop is not None:
+            cop = np.where(cop > 0.1, cop, np.nan)
+            hp_elec = np.nansum(np.where(heat_dhw > 0, heat_dhw / cop, 0.0)) * dt_h
+            total_wh += float(hp_elec)
+    return total_wh / 1000.0
+
+
 # ------------------------------------------------------------------ model
 def _relax_patch():
     """Return (install, restore) that convert every binary mode flag to continuous [0,1].
@@ -144,7 +212,13 @@ def _relax_patch():
             lambda: setattr(comps.LinopyComps, "add_variable_to_model", staticmethod(orig)))
 
 
-def add_agent(model, aid, adb, fc, markets, dt, timesteps):
+STORAGE_TYPES = (c.P_BATTERY, c.P_EV, c.P_HEAT_STORAGE, c.P_PSH, c.P_HYDROGEN)
+
+
+def define_agent_components(model, aid, adb, fc, markets, dt, timesteps, soc_state=None):
+    """Define (or, on a rebuilt-with-same-names model, UPDATE via the components' else-branches)
+    the markets + plants for one agent. This is the forecast-dependent part; the structural
+    per-agent balance is added once in add_agent(). Returns (grid_names, storages, prefixes)."""
     plant_ids = list(adb.plants.keys())
     # Per-agent prefixed market map: the battery's b2g constraint references the market mode
     # variable by the names in `markets`, so plants must see THIS agent's prefixed market names.
@@ -155,18 +229,34 @@ def add_agent(model, aid, adb, fc, markets, dt, timesteps):
         mk.define_variables(model, comp_type=met)
         mk.define_constraints(model)
         market_prefixes.append((pref, met))
+    storages = []  # (pid, ptype) for end-of-window SoC read-back
     for pid, pdata in adb.plants.items():
         pclass = AVAILABLE_PLANTS.get(pdata["type"])
         if pclass is None:
             raise ValueError(f"Unsupported plant type {pdata['type']} ({pid})")
         pfc = fc.select([col for col in fc.columns if col.startswith(pid)])
-        psocs = adb.socs.select([col for col in adb.socs.columns if col.startswith(pid)])
+        if soc_state is not None and pid in soc_state:
+            psocs = pl.DataFrame({pid: [int(round(soc_state[pid]))]})
+        else:
+            psocs = adb.socs.select([col for col in adb.socs.columns if col.startswith(pid)])
         obj = pclass(name=pid, forecasts=pfc, **pdata, socs=psocs, delta=dt,
                      timesteps=timesteps, markets=agent_markets)
         obj.define_variables(model, comp_type=pdata["type"])
         obj.define_constraints(model)
+        if pdata["type"] in STORAGE_TYPES:
+            storages.append((pid, pdata["type"]))
 
+    grid_names = [f"{pref}_{c.ET_ELECTRICITY}_{c.PF_IN}" for pref, met in market_prefixes if met == c.ET_ELECTRICITY]
+    grid_names += [f"{pref}_{c.ET_ELECTRICITY}_{c.PF_OUT}" for pref, met in market_prefixes if met == c.ET_ELECTRICITY]
     prefixes = tuple(plant_ids) + tuple(p for p, _ in market_prefixes)
+    return grid_names, storages, prefixes
+
+
+def add_agent(model, aid, adb, fc, markets, dt, timesteps, soc_state=None):
+    """soc_state: optional {pid: soc0_Wh} to override storage initial SoC (for inter-day linking)."""
+    grid_names, storages, prefixes = define_agent_components(
+        model, aid, adb, fc, markets, dt, timesteps, soc_state=soc_state)
+
     gen_slacks, load_slacks = [], []
     for et, suffixes in ENERGY_SUFFIX.items():
         terms = [v for n, v in model.variables.items() if n.startswith(prefixes) and n.endswith(suffixes)]
@@ -178,44 +268,59 @@ def add_agent(model, aid, adb, fc, markets, dt, timesteps):
         gen_slacks.append(sg)
         load_slacks.append(sl)
 
-    grid_names = [f"{pref}_{c.ET_ELECTRICITY}_{c.PF_IN}" for pref, met in market_prefixes if met == c.ET_ELECTRICITY]
-    grid_names += [f"{pref}_{c.ET_ELECTRICITY}_{c.PF_OUT}" for pref, met in market_prefixes if met == c.ET_ELECTRICITY]
-    return gen_slacks, load_slacks, grid_names
+    return gen_slacks, load_slacks, grid_names, storages
 
 
-def build_model(agents, forecasts, markets, dt, timesteps, s_rated, relax=True):
+def build_model(agents, forecasts, markets, dt, timesteps, s_rated, relax=True, soc_state=None,
+                voll_series=None, voll_base_int=None):
     install, restore = _relax_patch()
     if relax:
         install()
     try:
         model = Model(force_dim_names=True)
         grid_terms, gen_slacks, load_slacks = [], [], []
+        storages = {}   # (aid, pid) -> ptype, for end-of-window SoC read-back
         n_meters = 0
         for aid, adb in agents.items():
-            gs, ls, gnames = add_agent(model, aid, adb, forecasts[aid], markets, dt, timesteps)
+            ss = soc_state.get(aid) if soc_state else None
+            gs, ls, gnames, stg = add_agent(model, aid, adb, forecasts[aid], markets, dt, timesteps, soc_state=ss)
             gen_slacks += gs
             load_slacks += ls
             grid_terms += [model.variables[n] for n in gnames]
+            for pid, ptype in stg:
+                storages[(aid, pid)] = ptype
             n_meters += 1
         coupling = sum(grid_terms)
         model.add_constraints(coupling <= s_rated, name="trafo_import", coords=[timesteps])
         model.add_constraints(coupling >= -s_rated, name="trafo_export", coords=[timesteps])
-
-        obj = []
-        for name, var in model.variables.items():
-            if name.endswith("_costs"):
-                obj.append(var)
-            elif name.endswith("_revenue"):
-                obj.append(-1 * var)
-            elif name.endswith("_load_slack"):
-                obj.append(P_SPILL * var)
-            elif name.endswith("_slack"):        # gen-slack, EV-target, storage — unmet demand
-                obj.append(P_UNMET * var)
-        model.add_objective(sum(obj), overwrite=True)
+        set_objective(model, voll_series=voll_series, voll_base_int=voll_base_int)
     finally:
         if relax:
             restore()
-    return model, dict(gen_slacks=gen_slacks, load_slacks=load_slacks, n_meters=n_meters)
+    return model, dict(gen_slacks=gen_slacks, load_slacks=load_slacks, n_meters=n_meters, storages=storages)
+
+
+def set_objective(model, voll_series=None, voll_base_int=None):
+    """Objective = sum_a (market costs - revenue) + penalties.
+    Penalties: unserved firm load — BOTH electrical and heat — at the same temporally-scaled VOLL_t
+    (heat is FIRM: all-electric heat-pump homes, no gas backup, so unserved heat is real lost heating
+    served only by grid electricity through the HP). EV-target/other slacks at voll_base_int;
+    load-slack (spilled/curtailed generation) near-free. Falls back to flat P_UNMET if no VOLL given."""
+    egs = f"{c.ET_ELECTRICITY}_gen_slack"
+    hgs = f"{c.ET_HEAT}_gen_slack"
+    obj = []
+    for name, var in model.variables.items():
+        if name.endswith("_costs"):
+            obj.append(var)
+        elif name.endswith("_revenue"):
+            obj.append(-1 * var)
+        elif name.endswith("_load_slack"):
+            obj.append(P_SPILL * var)
+        elif name.endswith(egs) or name.endswith(hgs):  # unserved firm load (elec or heat) at VOLL_t
+            obj.append((var * voll_series) if voll_series is not None else (P_UNMET * var))
+        elif name.endswith("_slack"):                   # EV-target / other -> VOLL base
+            obj.append((voll_base_int if voll_base_int is not None else P_UNMET) * var)
+    model.add_objective(sum(obj), overwrite=True)
 
 
 def set_srated(model, s):
@@ -224,15 +329,22 @@ def set_srated(model, s):
     model.constraints["trafo_export"].rhs = float(-s)
 
 
-def solve(model, time_limit=None):
-    opts = {"output_flag": False}              # silence HiGHS C-level logging
-    if time_limit is not None:
-        opts["time_limit"] = time_limit        # HiGHS solver option
+def solve(model, time_limit=None, solver=None):
+    solver = solver or SOLVER
+    if solver == "gurobi":
+        opts = {"OutputFlag": 0, "LogToConsole": 0}
+        if time_limit is not None:
+            opts["TimeLimit"] = time_limit
+    else:  # highs default (simplex for this LP) — reliably returns constraint duals (IPM's duals were
+           # intermittently absent here). Speed varies with LP degeneracy / machine load; correctness first.
+        opts = {"output_flag": False}
+        if time_limit is not None:
+            opts["time_limit"] = time_limit
     with open(os.devnull, "w") as dn, contextlib.redirect_stdout(dn), contextlib.redirect_stderr(dn):
         try:
-            status = model.solve(solver_name=SOLVER, io_api="direct", **opts)  # in-memory, avoids LP-file IO
+            status = model.solve(solver_name=solver, io_api="direct", **opts)  # in-memory, avoids LP-file IO
         except Exception:
-            status = model.solve(solver_name=SOLVER, **opts)
+            status = model.solve(solver_name=solver, **opts)
     return status
 
 
