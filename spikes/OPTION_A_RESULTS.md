@@ -43,32 +43,33 @@ relief, PV-curtailment = export/summer relief) reproduces the paper's stated D4�
 its "redispatch" is the *minimum* preventive redispatch (0.49 MWh shed, 0 curtailment — the surplus
 is stored, not spilled).
 
-| Design | Peak | Median | Operational¹ | Time >100 % | Redispatch demand-red. | Redispatch PV-curt. | **Total redispatch** | Unserved firm load |
+| Design | Peak | Median | Operational¹ | Time >100 % | Redispatch demand-red.² | Redispatch PV-curt.² | **Total redispatch** | Unserved firm load |
 |---|---|---|---|---|---|---|---|---|
-| 1 — uniform, no HEMS | 149 % | 34 % | 103 % | 5.0 % | 4.3 | 16.2 | **20.5 MWh** | 0 (overloads) |
-| 2 — uniform + HEMS | 163 % | 32 % | 102 % | 4.6 % | 4.2 | 15.8 | **20.0 MWh** | 0 |
-| 3 — dynamic price | 427 % | 28 % | 125 % | 7.0 % | 2.2 | 91.1 | **93.3 MWh** | 0 |
-| 4 — price bands | 435 % | 30 % | 118 % | 6.4 % | 1.8 | 68.2 | **70.0 MWh** | 0 |
-| 5 — + grid-fee levels | 405 % | 28 % | 131 % | 8.1 % | 1.6 | 109.9 | **111.5 MWh** | 0 |
-| 6 — + dynamic grid fee | 434 % | 29 % | 118 % | 6.5 % | 1.5 | 67.7 | **69.2 MWh** | 0 |
-| 7 — LEM (levels) | 280 % | 21 % | 116 % | 6.1 % | 1.6 | 62.5 | **64.1 MWh** | 0 |
-| 8 — LEM (dynamic fee) | 289 % | 22 % | 116 % | 6.3 % | 2.0 | 63.8 | **65.8 MWh** | 0 |
+| 1 — uniform, no HEMS | 149 % | 34 % | 103 % | 5.0 % | 16.2 | 4.3 | **20.5 MWh** | 0 (overloads) |
+| 2 — uniform + HEMS | 163 % | 32 % | 102 % | 4.6 % | 15.8 | 4.2 | **20.0 MWh** | 0 |
+| 3 — dynamic price | 427 % | 28 % | 125 % | 7.0 % | 91.1 | 2.2 | **93.3 MWh** | 0 |
+| 4 — price bands | 435 % | 30 % | 118 % | 6.4 % | 68.2 | 1.8 | **70.0 MWh** | 0 |
+| 5 — + grid-fee levels | 405 % | 28 % | 131 % | 8.1 % | 109.9 | 1.6 | **111.5 MWh** | 0 |
+| 6 — + dynamic grid fee | 434 % | 29 % | 118 % | 6.5 % | 67.7 | 1.5 | **69.2 MWh** | 0 |
+| 7 — LEM (levels) | 280 % | 21 % | 116 % | 6.1 % | 62.5 | 1.6 | **64.1 MWh** | 0 |
+| 8 — LEM (dynamic fee) | 289 % | 22 % | 116 % | 6.3 % | 63.8 | 2.0 | **65.8 MWh** | 0 |
 | **Frontier (Option A)** | **100 %** | 31 % | 95 % | **0 %** | **0.49** | **0** | **0.49 MWh** | **0.49 MWh + €3,451/yr** |
 
 ¹ Operational = mean loading of the 10 % highest |transformer flows| (paper definition). Redispatch in MWh/yr.
+² Direction verified from `p_lv_mw`: the overload hours are winter overnight import (p_lv<0, Jan/Feb/Nov/Dec, synchronized charging) → demand-reduction; summer midday export (p_lv>0, May–Sep, PV) → curtailment.
 
 **The complexity–performance paradox, quantified.** Every price-based design secures "zero unserved
 energy" only by silently overloading the 400 kVA transformer to **149–435 % of rating for 4.6–8.1 %
 of the year**, which would require **20–112 MWh/yr of curative redispatch** to relieve. The
 capacity-constrained optimum instead holds the feeder at **≤100 % every hour** with just **0.49 MWh/yr
-of preventive redispatch** (firm-load shedding on 2 deep-winter days; **zero PV curtailment** — the
-summer surplus is stored, not spilled), at a security premium of **€3,451/yr**. The gap between the
-designs' 20–112 MWh and the frontier's 0.49 MWh is the *coordination waste*: redispatch that better
-coordination eliminates. Notably the dynamic-price designs (3–6) are the **worst** (peaks to 435 %,
-up to 112 MWh redispatch), because global price signals **synchronize** the flexible fleet — the exact
-paradox the paper argues. The redispatch is dominated by **summer PV-export curtailment** (16–110 MWh)
-that the frontier eliminates entirely by storing surplus PV, plus a small winter demand-reduction
-component the frontier reduces from 1.5–4.3 MWh to 0.49 MWh.
+of preventive redispatch**, at a security premium of **€3,451/yr**. The gap between the designs'
+20–112 MWh and the frontier's 0.49 MWh is the *coordination waste*: redispatch that better coordination
+eliminates. The redispatch is dominated by **winter demand-reduction from synchronized charging**
+(demand-reduction 16–110 MWh vs PV-curtailment only 1.5–4.3 MWh) — and the dynamic-price designs (3–6)
+are the **worst** (peaks to 435 %, 68–110 MWh demand-reduction), because global price signals
+**synchronize** the flexible fleet into the same low-price overnight hours, the exact paradox the paper
+argues. The frontier reduces this winter demand-reduction to **0.49 MWh** (firm-load shedding on 2
+deep-winter days) and the small PV-curtailment to **0**.
 
 ---
 
@@ -104,7 +105,7 @@ Weeks are 7-day SoC-linked runs centred on the highest-heat, median, and highest
 | period | DLMP behaviour |
 |---|---|
 | **Shoulder** | **0** — transformer never binds. |
-| **Summer** (high PV) | export pins the feeder at **−400 kW** for 4–5 midday hours/day; DLMP ≈ **0** (−0.002 €/kWh) — storage absorbs the surplus, **no curtailment**. |
+| **Summer** (high PV) | export pins the feeder at **−400 kW** for 4–5 midday hours/day; DLMP ≈ **0** (−0.002 €/kWh) — the surplus above the cap is self-consumed by shifting flexible charging into the PV hours, **no curtailment** (see mechanisms). |
 | **Winter** (cold spell) | binds most hours; **daytime congestion DLMP ≈ 0.014 €/kWh (median)**; **spikes to the VOLL ceiling 8.2–8.4 €/kWh** on the hours that shed. |
 
 Cold day (2023-12-04), hourly DLMP €/kWh: `7.7 7.7 8.2 7.8 8.2 8.2 8.2 8.3 8.4 · 0 0 0.01 0.01 0.01
@@ -166,6 +167,32 @@ firm load. Populate against the eight designs' peak-loading / overload-hours KPI
    across the 7.75/11.03/14.01 band.
 5. **Runtime.** ~280 s per committed day (48 h LP; HiGHS simplex; machine-load-sensitive) ⇒ full year
    ≈ 28 h. IPM is faster but returned duals unreliably, so simplex is used for the DLMP.
+
+### Premium decomposition (reconciles the naïve arithmetic)
+
+`490 kWh × 13.46 €/kWh ≈ €6,600` overstates the premium because VOLL is **temporally scaled** and the
+shedding is overnight (low SLP). The exact decomposition:
+
+**€3,451/yr = €4,023 (VOLL-on-shed) − €572 (operational energy savings)**, where
+VOLL-on-shed = `Σₜ VOLLₜ·shedₜ` = 493 kWh × **8.16 €/kWh effective** (the shed-hour-weighted VOLL, not
+the flat 13.46), and the constrained optimum's forced load-shifting *lowers* the energy bill by €572.
+
+### Flexibility mechanisms (verified from the dispatch; there is no V2G)
+
+The assets can **charge** but EVs cannot discharge (v2g = v2h = 0) and batteries cannot export to grid
+or charge from grid (b2g = g2b = 0; batteries charge only from on-site PV, discharge only to own load).
+So two distinct mechanisms, not one "9 MWh buffer":
+
+- **Winter (import relief):** battery *discharge to own load* (~97 kW aggregate, limited because it can
+  only pre-charge from the weak winter PV), **EV charge-deferral** out of the peak (aggregate EV
+  charging ≈ 0 kW at the peak — deferred, not discharged), and heat-pump load-shifting through the
+  thermal store. The residual firm heat-pump load that none of these can cover is what sheds.
+- **Summer (export relief):** the surplus that would push export past −400 kW is **self-consumed by
+  shifting flexible charging into the midday PV hours** (battery charging ~75 kW, EV charging), not by
+  storing 900 kW in a 1.9 MWh battery. This is a load-shift/self-consumption result and is best-case
+  (perfect foresight). Its magnitude is small — PV-curtailment is only 1.5–4.3 MWh even in the designs.
+
+Redispatch comparison chart: [`fig_redispatch.pdf`](fig_redispatch.pdf) (drop-in for `fig:redispatch`).
 
 ---
 
