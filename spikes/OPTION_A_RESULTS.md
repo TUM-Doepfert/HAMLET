@@ -112,7 +112,14 @@ Cold day (2023-12-04), hourly DLMP €/kWh: `7.7 7.7 8.2 7.8 8.2 8.2 8.2 8.3 8.4
 0.05 0.04 0.04 0.04 0.04 0.04 0.04 0.04 0 0`. → shedding is concentrated in the overnight/early-morning
 hours (feeder pinned at 400 kW, storage depleted → firm load shed at VOLLₜ); the daytime peak is met
 from storage at a near-zero congestion price. Consistency check holds: DLMP ceiling = VOLLₜ − marginal
-energy price (e.g. 8.44 ≈ VOLLₜ≈8.8 − 0.35).
+energy price (e.g. 8.44 ≈ VOLLₜ≈8.8 − 0.35). Note the shed lands overnight (low SLP ⇒ VOLLₜ ≈ 8–9),
+*not* at the higher-VOLLₜ evening peak (which storage covers), so the DLMP peak is ~8.8, not the
+evening ceiling of ~20.
+
+**Figure:** [`fig_dlmp.pdf`](fig_dlmp.pdf) — DLMP (with the VOLLₜ ceiling) and feeder flow for
+representative winter / shoulder / summer days: winter DLMP pinned at VOLLₜ on the overnight shed hours
+(feeder at +400 kW); shoulder flat at 0 (feeder inside ±400); summer feeder pinned at −400 kW (export
+at cap) with DLMP ≈ 0 (surplus self-consumed, priced near zero).
 
 ### 2. Reliability indicators (headline)
 
