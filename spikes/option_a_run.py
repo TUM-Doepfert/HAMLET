@@ -69,9 +69,17 @@ def unmet_per_hour(model, suffix):
 
 def make_forecast_window(adb, tt, start, n_days):
     """Perfect-foresight forecast over an n_days window (receding horizon), built by concatenating
-    n_days successive 24 h forecaster calls."""
-    parts = [P.make_forecast(adb, tt, start + pd.Timedelta(days=d))[0] for d in range(n_days)]
-    return pl.concat(parts, how="vertical") if n_days > 1 else parts[0]
+    n_days successive 24 h forecaster calls. Lookahead days past the end of the data (e.g. the
+    year-end Dec-31 window) are dropped, so the last committed day just uses a shorter window."""
+    key = f"{c.TC_ENERGY}_{c.TC_ENERGY}_{c.PF_IN}"
+    parts = []
+    for d in range(n_days):
+        fc = P.make_forecast(adb, tt, start + pd.Timedelta(days=d))[0]
+        if d == 0 or (key in fc.columns and fc[key].null_count() == 0):
+            parts.append(fc)
+        else:
+            break
+    return pl.concat(parts, how="vertical") if len(parts) > 1 else parts[0]
 
 
 def update_model(model, agents, markets, forecasts, dt, ts, soc_state, voll_series, voll_base_int):
@@ -208,8 +216,8 @@ def main():
         for i, start in enumerate(starts):
             ti = time.time()
             fc = {aid: make_forecast_window(adb, tt, start, HORIZON_DAYS) for aid, adb in agents.items()}
-            H = next(iter(fc.values())).height                 # e.g. 48 (2 days)
-            commit = H // HORIZON_DAYS                          # e.g. 24 (commit the first day)
+            H = next(iter(fc.values())).height                 # e.g. 48 (2 days), or 24 for the last day
+            commit = int(round(pd.Timedelta(days=1) / dt))     # steps per day = 24; commit one day
             ts = pd.Index(range(H), name=f"{c.TC_TIMESTEP}s")
             vs = P.voll_window_series(slp, start, ts, dt, VOLL_BASE)
             fc_commit = {aid: f.head(commit) for aid, f in fc.items()}   # committed-day demand only

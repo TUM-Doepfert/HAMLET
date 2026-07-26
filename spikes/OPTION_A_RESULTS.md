@@ -5,8 +5,32 @@
 LP relaxation. **Code:** [`option_a_run.py`](option_a_run.py), physics in
 [`option_a_probe.py`](option_a_probe.py).
 
-**Status:** 3 representative weeks **complete** (below). Full year **running** (~28 h; results
-appended when done, from `spikes/run_year/`).
+**Status:** 3 representative weeks **complete** and full year **complete** (364/365 days; only the
+Dec-31 window was dropped by a year-end lookahead edge case, now fixed — it contributes ~0 to EENS as
+all shedding is the early-December cold spell). Data in `spikes/run_weeks/`, `spikes/run_year/`.
+
+---
+
+## Results — full year 2023 (headline)
+
+| Metric | Annual value |
+|---|---|
+| **EENS** (unserved firm electrical energy) | **0.49 MWh/yr (493 kWh)** = **0.033 %** of 1,506 MWh demand |
+| **LOLE** (hours/year with unserved energy) | **7 h/yr** — shedding on only **2 days** (the early-Dec cold spell) |
+| unserved heat · EV-target miss · PV curtailment | 0 · 0 · 0 |
+| **Cost premium of security** (constrained − unconstrained) | **€3,451/yr** |
+| Transformer binding | **218 h/yr across 39 days** — but almost all *pure congestion* (median DLMP **0.005 €/kWh**); firm-load shedding occurs only on the 2 coldest days |
+| **DLMP** | 0 off-peak; ~0.005 €/kWh median congestion; VOLL-pinned to **8.79 €/kWh** on shed hours; summer export pinned at −400 kW with DLMP ≈ 0 |
+| Peak import / export | 400 / −400 kW (held at the cap by construction) |
+
+**Reading:** under best-achievable central coordination, the 400 kW transformer can be hard-secured
+for essentially the entire year — the firm demand it *cannot* host is only **493 kWh (0.033 %)**,
+concentrated in a single December cold spell (7 loss-of-load hours), at a security cost of €3,451/yr.
+The feeder is at its limit for 218 h/yr, but the flexibility (battery/EV/heat-store) absorbs almost
+all of it as priced congestion; actual unserved firm load is a rare, deep-winter event. **This 493
+kWh/yr is a lower bound on the firm demand requiring grid reinforcement** — the price-based designs,
+lacking a hard constraint, instead incur transformer *overloads* they never curtail. Runtime: ~27 h
+(mean 270 s/committed day; HiGHS simplex).
 
 ---
 

@@ -1,0 +1,41 @@
+{
+  "mode": "year",
+  "days_run": 364,
+  "days_missing": [
+    "2023-12-31 (year-end lookahead edge case)"
+  ],
+  "annual_elec_demand_MWh": 1505.627,
+  "firm_heat": true,
+  "voll": {
+    "level": "med",
+    "year": "2023",
+    "base_eur_kwh": 13.46,
+    "band_2017": {
+      "low": 7.75,
+      "med": 11.03,
+      "high": 14.01
+    },
+    "band_2023": {
+      "low": 9.46,
+      "med": 13.46,
+      "high": 17.09
+    }
+  },
+  "EENS_kwh": 493.2167399313598,
+  "EENS_MWh": 0.49321673993135984,
+  "EENS_pct_of_demand": 0.03275822895918842,
+  "LOLE_h": 7,
+  "days_with_unserved": 2,
+  "unmet_heat_kwh": 0.0,
+  "ev_miss_kwh": 0.0,
+  "pv_curtail_kwh": 0.0,
+  "cost_premium_eur": 3450.7275849887747,
+  "days_binding": 39,
+  "total_binding_h": 218,
+  "dlmp_max_eur_kwh": 8.786456000421486,
+  "dlmp_cong_median_eur_kwh": 0.004897211155378478,
+  "peak_import_kw": 400.0000000000004,
+  "peak_export_kw": -400.0000000000003,
+  "mean_solve_s": 269.58653846153845,
+  "wall_clock_h": 27.258194444444445
+}
