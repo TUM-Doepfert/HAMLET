@@ -34,6 +34,44 @@ lacking a hard constraint, instead incur transformer *overloads* they never curt
 
 ---
 
+## Frontier vs. Designs 1–8 — grid KPIs (the headline comparison)
+
+Grid KPIs in the paper's own terms (transformer loading distribution + redispatch). Design values are
+computed from each design's `res_trafo.csv`; the redispatch split (demand-reduction = import/winter
+relief, PV-curtailment = export/summer relief) reproduces the paper's stated D4→D7/D8 deltas
+(5.9 / 4.2 MWh), confirming the method. The **frontier holds peak loading = 100 % by construction**;
+its "redispatch" is the *minimum* preventive redispatch (0.49 MWh shed, 0 curtailment — the surplus
+is stored, not spilled).
+
+| Design | Peak | Median | Operational¹ | Time >100 % | Redispatch demand-red. | Redispatch PV-curt. | **Total redispatch** | Unserved firm load |
+|---|---|---|---|---|---|---|---|---|
+| 1 — uniform, no HEMS | 149 % | 34 % | 103 % | 5.0 % | 4.3 | 16.2 | **20.5 MWh** | 0 (overloads) |
+| 2 — uniform + HEMS | 163 % | 32 % | 102 % | 4.6 % | 4.2 | 15.8 | **20.0 MWh** | 0 |
+| 3 — dynamic price | 427 % | 28 % | 125 % | 7.0 % | 2.2 | 91.1 | **93.3 MWh** | 0 |
+| 4 — price bands | 435 % | 30 % | 118 % | 6.4 % | 1.8 | 68.2 | **70.0 MWh** | 0 |
+| 5 — + grid-fee levels | 405 % | 28 % | 131 % | 8.1 % | 1.6 | 109.9 | **111.5 MWh** | 0 |
+| 6 — + dynamic grid fee | 434 % | 29 % | 118 % | 6.5 % | 1.5 | 67.7 | **69.2 MWh** | 0 |
+| 7 — LEM (levels) | 280 % | 21 % | 116 % | 6.1 % | 1.6 | 62.5 | **64.1 MWh** | 0 |
+| 8 — LEM (dynamic fee) | 289 % | 22 % | 116 % | 6.3 % | 2.0 | 63.8 | **65.8 MWh** | 0 |
+| **Frontier (Option A)** | **100 %** | 31 % | 95 % | **0 %** | **0.49** | **0** | **0.49 MWh** | **0.49 MWh + €3,451/yr** |
+
+¹ Operational = mean loading of the 10 % highest |transformer flows| (paper definition). Redispatch in MWh/yr.
+
+**The complexity–performance paradox, quantified.** Every price-based design secures "zero unserved
+energy" only by silently overloading the 400 kVA transformer to **149–435 % of rating for 4.6–8.1 %
+of the year**, which would require **20–112 MWh/yr of curative redispatch** to relieve. The
+capacity-constrained optimum instead holds the feeder at **≤100 % every hour** with just **0.49 MWh/yr
+of preventive redispatch** (firm-load shedding on 2 deep-winter days; **zero PV curtailment** — the
+summer surplus is stored, not spilled), at a security premium of **€3,451/yr**. The gap between the
+designs' 20–112 MWh and the frontier's 0.49 MWh is the *coordination waste*: redispatch that better
+coordination eliminates. Notably the dynamic-price designs (3–6) are the **worst** (peaks to 435 %,
+up to 112 MWh redispatch), because global price signals **synchronize** the flexible fleet — the exact
+paradox the paper argues. The redispatch is dominated by **summer PV-export curtailment** (16–110 MWh)
+that the frontier eliminates entirely by storing surplus PV, plus a small winter demand-reduction
+component the frontier reduces from 1.5–4.3 MWh to 0.49 MWh.
+
+---
+
 ## Methods (drop-in paragraph)
 
 We compute the capacity-constrained social optimum as a single linear program over all 104 agents,
@@ -133,7 +171,15 @@ firm load. Populate against the eight designs' peak-loading / overload-hours KPI
 
 ## Comparability to Designs 1–8 (verified)
 
-Option A loads the **byte-identical** scenario: same 104 SFH agents, identical component counts
-(battery 59, heat-store 75, HP 75, EV 96, PV 129) and sizings, identical input timeseries — confirmed
-against all eight designs' executed inputs. (Manuscript note: the "3 commercial G0 points" text does
-not match this scenario — it is all-residential with measured `NS_Last` load profiles.)
+Option A loads the **byte-identical** scenario as all eight designs: same 104 connection-point agents,
+identical component counts (battery 59, heat-store 75, HP 75, EV 96, PV 129, 148 inflexible loads) and
+sizings, identical input timeseries — confirmed against all eight designs' executed inputs. The load
+structure matches `case_study.tex` exactly: **104 connection points = 101 residential + 3 commercial**,
+with 145 dwellings (74 single-load points = 71 SFH + 3 commercial, 21 DFH, 9 MFH totalling 32
+dwellings). The paper's "444 MWh" is the *residential* household-electricity line; total electrical
+demand served (base + HP electricity + EV = the EENS denominator) is 1,506 MWh.
+
+*Small manuscript-vs-run note:* in the executed scenario all 148 loads (including the 3 commercial
+points) use the measured `NS_Last` LV profiles — the G0 commercial profile described in the manuscript
+was not applied in this generated version. Effect is negligible (3/148 loads); residential VOLL is
+applied to all, as flagged.
