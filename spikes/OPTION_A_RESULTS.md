@@ -169,9 +169,18 @@ firm load. Populate against the eight designs' peak-loading / overload-hours KPI
    receding horizon is used). The reported numbers use the receding horizon.
 3. **Optimistic bound.** LP relaxation (fractional HP/EV/battery modes) + perfect foresight ⇒ the
    frontier is a best-case; real decentralized designs do worse. This is the intended interpretation.
-4. **VOLL is doubly justified** — the ~10–13.5 €/kWh ceiling is both the MPC's numerical "don't-shed"
-   penalty (≈ German price-cap) and the economic residential VOLL (Kachirayil); the result holds
-   across the 7.75/11.03/14.01 band.
+4. **VOLL is doubly justified and the result is VOLL-robust.** The ~10–13.5 €/kWh ceiling is both the
+   MPC's numerical "don't-shed" penalty (≈ German price-cap) and the economic residential VOLL
+   (Kachirayil). *Sensitivity (verified on a shedding window):* unserved energy varies only **1.5 %
+   across the 7.75 → 14.01 €/kWh band** (shedding is a feasibility outcome — the planner only cuts when
+   the transformer is full and all flexibility is exhausted, and any VOLL in this range ≫ the 0.35 €/kWh
+   tariff, so serving is always cheaper than cutting). **Only the € premium scales with VOLL**
+   (~linearly: 1.91× for a 1.81× VOLL increase). So the EENS/LOLE headline does not depend on the VOLL
+   assumption.
+   *Trajectory note:* the annual 0.49 MWh shed is also storage-state-sensitive — it appears only because
+   the storage was depleted by a preceding late-autumn cold period when the Dec 2–3 snap hit; a
+   fresh-warmup window enters December with headroom and sheds nothing. This makes the unserved energy a
+   rare multi-day-depletion event, reinforcing that the feeder is essentially securable.
 5. **Runtime.** ~280 s per committed day (48 h LP; HiGHS simplex; machine-load-sensitive) ⇒ full year
    ≈ 28 h. IPM is faster but returned duals unreliably, so simplex is used for the DLMP.
 
