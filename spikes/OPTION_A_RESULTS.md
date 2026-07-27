@@ -32,6 +32,25 @@ kWh/yr is a lower bound on the firm demand requiring grid reinforcement** — th
 lacking a hard constraint, instead incur transformer *overloads* they never curtail. Runtime: ~27 h
 (mean 270 s/committed day; HiGHS simplex).
 
+### Policy statement: shed or reinforce
+
+The feeder can be hard-secured for the whole year either way:
+
+> **Shed ~0.49 MWh/yr (0.033 % of demand), *or* reinforce the transformer by ~120–155 kW (to ~520–555 kW).**
+
+The upper bound, **155 kW**, is anchored on the **trajectory-independent firm peak of 555 kW** =
+`max(inflexible load + heat-pump electricity)` over the year — the electrical demand that cannot be
+shifted or shed; a transformer at 555 kW hosts it even with *zero* flexibility available. The lower
+bound (~120 kW) reflects the flexibility that is realistically available at the peak (the cold-day
+shed peak was ~120 kW). Either figure is a small, tangible reinforcement.
+
+**Nature of the shed (state explicitly).** The annual 0.49 MWh is an **event-driven, trajectory-sensitive**
+quantity: it arises only because a **sustained late-autumn storage depletion** left the batteries/heat-
+stores low when the Dec 2–3 cold snap hit. A fresh-warmup window enters December with headroom and sheds
+nothing. So the **magnitude is weather-year-specific**, whereas the **qualitative result (the feeder is
+essentially securable under coordination) and the firm-peak reinforcement bracket (≤155 kW) are robust**
+— the firm peak is a raw-demand quantity independent of the storage trajectory or the VOLL.
+
 ---
 
 ## Frontier vs. Designs 1–8 — grid KPIs (the headline comparison)
