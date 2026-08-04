@@ -3,8 +3,8 @@ from hamlet import Creator, Executor, Analyzer
 
 name = "1_centralized_uniform_uniform_false"
 
-# DON'T FORGET TO COMMENT IN THE PARTS IN THE COMPONENTS RTC
-input('Make sure you have set the RTC parameters in the components. Press Enter to continue...')
+# Design 1 (no HEMS) uses fixed set-and-forget EV charging. This is now selected automatically by the
+# `set_and_forget: true` flag in this config's agents.yaml (charging_scheme) — no manual source edits needed.
 
 method = 'pycharm' # 'cmd' or 'pycharm'
 match method:

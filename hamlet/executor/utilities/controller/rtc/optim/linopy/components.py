@@ -401,6 +401,10 @@ class Ev(LinopyComps):
         # Charging scheme
         self.scheme = self.info['charging_scheme']
 
+        # Design 1 (no HEMS): the EV RTC uses fixed set-and-forget charging toward the minimum SoC
+        # instead of HEMS-target-tracking optimized charging. False (default) reproduces Designs 2-8.
+        self.set_and_forget = bool(self.scheme.get('set_and_forget', False))
+
         # Kwargs variables
         self.dt = kwargs['delta'].total_seconds()  # time delta in seconds
         self.soc = max(0, kwargs['socs'][f'{self.name}'][0] - self.energy)  # state of charge at timestep (energy);
@@ -409,8 +413,9 @@ class Ev(LinopyComps):
         # Calculate the energy needed to charge to full
         self.energy_to_full = self.capacity - self.soc  # energy needed to charge to full
 
-        # COMMENT IN FOR DESIGN 1
-        # self.energy_to_min_soc = self.capacity * self.scheme['min_soc']['val'] - self.soc  # energy needed to charge to min soc
+        # Design 1 (set-and-forget): energy needed to charge to min SoC
+        if self.set_and_forget:
+            self.energy_to_min_soc = self.capacity * self.scheme['min_soc']['val'] - self.soc
 
         # Define the charging power variables (depends on availability and v2g)
         if self.availability:
@@ -426,10 +431,10 @@ class Ev(LinopyComps):
             self.lower = -int(round(min(self.charging_power,
                                         self.energy_to_full / self.efficiency / (self.dt * c.SECONDS_TO_HOURS))))
 
-            # COMMENT IN FOR DESIGN 1
-            # Calculate target based on energy_to_min_soc
-            # self.target = -int(round(min(self.charging_power,
-            #                             self.energy_to_min_soc / self.efficiency / (self.dt * c.SECONDS_TO_HOURS))))
+            # Design 1 (set-and-forget): fix the target to charge toward min SoC
+            if self.set_and_forget:
+                self.target = -int(round(min(self.charging_power,
+                                             self.energy_to_min_soc / self.efficiency / (self.dt * c.SECONDS_TO_HOURS))))
 
         else:
             self.lower, self.upper = 0, 0
@@ -441,16 +446,21 @@ class Ev(LinopyComps):
         self.comp_type = kwargs['comp_type']
 
         # Define the power variable
-        model = self.define_electricity_variable(model, comp_type=self.comp_type, lower=self.lower, upper=self.upper)  # COMMENT OUT FOR DESIGN 1
-        # model = self.define_electricity_variable(model, comp_type=self.comp_type, lower=self.target, upper=self.target)  # COMMENT IN FOR DESIGN 1
-
-        # Define the target variable
-        model = self._define_target_and_deviations_variables(model)  # COMMENT OUT FOR DESIGN 1
+        if self.set_and_forget:
+            # Design 1: power fixed to the set-and-forget target; no deviation variable
+            model = self.define_electricity_variable(model, comp_type=self.comp_type, lower=self.target, upper=self.target)
+        else:
+            model = self.define_electricity_variable(model, comp_type=self.comp_type, lower=self.lower, upper=self.upper)
+            # Define the target variable
+            model = self._define_target_and_deviations_variables(model)
 
         return model
 
-    # COMMENT OUT FOR DESIGN 1
     def define_constraints(self, model):
+
+        # Design 1: power is fixed to the target directly, so no deviation constraint
+        if self.set_and_forget:
+            return model
 
         # Define the deviation constraint that shows the relationship between the power and the target
         model = self._constraint_target_deviation(model, energy_type=c.ET_ELECTRICITY)

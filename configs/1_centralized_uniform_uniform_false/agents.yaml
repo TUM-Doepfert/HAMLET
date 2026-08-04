@@ -787,6 +787,8 @@ sfh:
       v2h: [false, false, false]                # vehicle-to-home possible
 
     charging_scheme:
+      set_and_forget: true                      # Design 1 only: fixed charge-to-min-SoC RTC (no HEMS target tracking).
+                                                # Omit / false for all other designs (optimized deviation-tracking charging).
       method: min_soc                           # charging method for the EVs
                                                 # options:
                                                 #   - full:            charge at full power as soon as EV
