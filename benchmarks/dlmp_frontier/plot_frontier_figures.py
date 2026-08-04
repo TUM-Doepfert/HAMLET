@@ -2,14 +2,14 @@
 Reproduces the HAMLET analyzer style (GridPlotter.plot_power_boxplot_paper / plot_redispatch_paper) and
 appends a 9th 'Frontier' element in gray (#808080), which is not used by any design or structural element.
 
- 1 -> spikes/fig_power_flow_frontier.pdf/png   (loading box-plot + embedded table, 9th = frontier)
- 2 -> spikes/fig_redispatch_frontier.pdf/png   (stacked redispatch bars, 9th = frontier)
- 4 -> spikes/frontier_kpi_table.tex + .png     (frontier KPI table: peak/time>100/EENS/LOLE/redisp/€)
+ 1 -> figures/fig_power_flow_frontier.pdf/png   (loading box-plot + embedded table, 9th = frontier)
+ 2 -> figures/fig_redispatch_frontier.pdf/png   (stacked redispatch bars, 9th = frontier)
+ 4 -> figures/frontier_kpi_table.tex + .png     (frontier KPI table: peak/time>100/EENS/LOLE/redisp/€)
 
 Design data: results_paper/<n>_*/grids/electricity/res_trafo.csv (full year).
-Frontier data: spikes/<RUN>/series.jsonl (flow_kw -> loading%) + results.json (KPIs). Default RUN=run_weeks;
+Frontier data: results/<RUN>/series.jsonl (flow_kw -> loading%) + results.json (KPIs). Default RUN=run_weeks;
 pass run_year once the full-year benchmark finishes for the FINAL figures.
-Usage: python spikes/plot_frontier_figures.py [run_weeks|run_year]
+Usage: python benchmarks/dlmp_frontier/plot_frontier_figures.py [run_weeks|run_year]
 """
 import os, sys, json, glob
 import numpy as np, pandas as pd
@@ -143,7 +143,7 @@ def kpi_table():
     for n in range(1, 9):
         rows.append([names[n], f"{loads[n].max():.0f}", f"{100*np.mean(loads[n]>100):.0f}",
                      "— (overloads)", "—", f"{dr[n]:.1f}", f"{pv[n]:.1f}", "—"])
-    rows.append(["Frontier (Option A)", f"{F['peak']:.0f}", f"{F['t100']:.0f}", f"{F['eens']:.2f}",
+    rows.append(["Frontier (DLMP)", f"{F['peak']:.0f}", f"{F['t100']:.0f}", f"{F['eens']:.2f}",
                  f"{F['lole']:.0f}", f"{F['dr']:.2f}", f"{F['pv']:.2f}", f"{F['premium']:,.0f}"])
     # LaTeX (booktabs)
     tex = ["\\begin{tabular}{lrrrrrrr}", "\\toprule",

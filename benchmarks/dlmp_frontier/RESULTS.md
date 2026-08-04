@@ -1,14 +1,14 @@
-# Option A — capacity-constrained (DLMP) benchmark: paper-ready results
+# DLMP frontier benchmark — capacity-constrained central optimum: paper-ready results
 
 **Branch:** `paper/option-a-feasibility-test` · **Scenario:** the Design 1–8 case-study feeder
 (104 all-electric SFH agents, 400 kVA transformer, Forchheim, 2023). **Solver:** HiGHS (simplex),
-LP relaxation. **Code:** [`option_a_run.py`](option_a_run.py), physics in
-[`option_a_probe.py`](option_a_probe.py).
+LP relaxation. **Code:** [`frontier_run.py`](frontier_run.py), physics in
+[`frontier_model.py`](frontier_model.py).
 
 **Status:** full year **complete** (365/365 days) and 3 representative weeks complete. **Energy priced
 at the raw ENTSO-E DE 2023 day-ahead price** (symmetric, no retail premium / feed-in offset / grid fee;
 floored at 0 — the ≈301 negative-price hours otherwise trigger a non-physical shed), VOLL median
-**13.35 €/kWh** (Kachirayil 2025 × CPI 1.21). Data in `spikes/run_year/` (DA), `spikes/run_year_flat/`
+**13.35 €/kWh** (Kachirayil 2025 × CPI 1.21). Data in `results/run_year/` (DA), `results/run_year_flat/`
 (flat-price reference). Runtime ~26.7 h (HiGHS simplex, Gurobi fallback on solve failures; checkpoint/
 resume across restarts).
 
@@ -82,7 +82,7 @@ is stored, not spilled).
 | 6 — + dynamic grid fee | 434 % | 29 % | 118 % | 6.5 % | 67.7 | 1.5 | **69.2 MWh** | 0 |
 | 7 — LEM (levels) | 280 % | 21 % | 116 % | 6.1 % | 62.5 | 1.6 | **64.1 MWh** | 0 |
 | 8 — LEM (dynamic fee) | 289 % | 22 % | 116 % | 6.3 % | 63.8 | 2.0 | **65.8 MWh** | 0 |
-| **Frontier (Option A)** | **100 %** | 100 % | 100 % | **0 %** | **0.86** | **0** | **0.86 MWh** | **0.86 MWh + €37,886/yr** |
+| **Frontier (DLMP)** | **100 %** | 100 % | 100 % | **0 %** | **0.86** | **0** | **0.86 MWh** | **0.86 MWh + €37,886/yr** |
 
 ¹ Operational = **mean loading of the 10 % highest |transformer flows|** (paper caption definition).
 Redispatch in MWh/yr. Frontier median = operational = 100 % under the day-ahead price: the feeder sits
@@ -250,7 +250,7 @@ Redispatch comparison chart: [`fig_redispatch.pdf`](fig_redispatch.pdf) (drop-in
 
 ## Comparability to Designs 1–8 (verified)
 
-Option A loads the **byte-identical** scenario as all eight designs: same 104 connection-point agents,
+The benchmark loads the **byte-identical** scenario as all eight designs: same 104 connection-point agents,
 identical component counts (battery 59, heat-store 75, HP 75, EV 96, PV 129, 148 inflexible loads) and
 sizings, identical input timeseries — confirmed against all eight designs' executed inputs. The load
 structure matches `case_study.tex` exactly: **104 connection points = 101 residential + 3 commercial**,

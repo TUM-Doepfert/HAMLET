@@ -1,5 +1,5 @@
 """
-Option A production run — paper-ready capacity-constrained (DLMP) benchmark.
+DLMP frontier production run — paper-ready capacity-constrained (DLMP) benchmark.
 
 Firm heat at VOLL (all-electric homes, no gas backup). Temporally-scaled residential VOLL
 (Kachirayil et al. 2025): VOLL_t = VOLL_med * SLP_t/SLP_avg, SLP = aggregate residential load.
@@ -10,17 +10,17 @@ MODE=weeks : 3 representative weeks (winter/shoulder/summer, key day mid-week). 
              UPDATE-coefficient mode, the others in REBUILD mode, to settle which is faster.
 MODE=year  : 365 consecutive SoC-linked days over the exact simulated period (rebuild mode).
 
-Outputs (spikes/run_<mode>/): summary.csv (per day), series.jsonl (per-day DLMP + feeder flow),
+Outputs (results/run_<mode>/): summary.csv (per day), series.jsonl (per-day DLMP + feeder flow),
 results.json (EENS, LOLE, cost premium, redispatch, DLMP stats, denominator).
 
-Run:  PYTHONPATH=<repo> MODE=weeks python spikes/option_a_run.py
+Run:  PYTHONPATH=<repo> MODE=weeks python benchmarks/dlmp_frontier/frontier_run.py
 """
 import os, sys, json, time, csv
 import numpy as np
 import pandas as pd
 import polars as pl
 
-# --- run from anywhere: repo root (for `hamlet`) + this dir (for option_a_probe) on sys.path ---
+# --- run from anywhere: repo root (for `hamlet`) + this dir (for frontier_model) on sys.path ---
 _HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.abspath(os.path.join(_HERE, "..", ".."))
 for _p in (REPO, _HERE):
@@ -28,7 +28,7 @@ for _p in (REPO, _HERE):
         sys.path.insert(0, _p)
 
 import hamlet.constants as c
-import option_a_probe as P
+import frontier_model as P
 
 MODE = os.environ.get("MODE", "weeks")
 SOLVER = os.environ.get("PROBE_SOLVER", "highs")

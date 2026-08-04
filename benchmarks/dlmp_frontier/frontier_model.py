@@ -1,5 +1,5 @@
 """
-Option A probe: constrained-central-optimum (DLMP) benchmark at full case-study scale.
+DLMP frontier model: constrained-central-optimum (DLMP) benchmark at full case-study scale.
 
 Scales the 3-agent feasibility spike to the real 104-agent Forchheim feeder with ALL assets
 (inflexible load, heat + dhw demand, PV, heat pump, EV, battery, heat-storage, market), reusing
@@ -16,7 +16,7 @@ What it does per day:
 Units: internal price = EUR/kWh * 1e4;  objective in EURe7 (EUR*1e7).
        DLMP[EUR/kWh] = |dual| / 1e4 ;  cost[EUR] = objective_part / 1e7.
 
-Run:  PYTHONPATH=<repo> python spikes/option_a_probe.py
+Run:  PYTHONPATH=<repo> python benchmarks/dlmp_frontier/frontier_model.py
 """
 import os, sys, time, json, contextlib
 import numpy as np
@@ -568,7 +568,7 @@ def run_day(agents, tt, markets, dt, label, chosen_ts, frontier=False, do_milp=F
 
 def main():
     print("#" * 78)
-    print("# OPTION A PROBE — constrained central optimum (DLMP) at full case-study scale")
+    print("# DLMP FRONTIER MODEL — constrained central optimum (DLMP) at full case-study scale")
     print(f"# scenario: {os.path.basename(SCENARIO)} | S_rated={S_RATED/1000:.0f} kW | "
           f"solver={SOLVER} | VOLL={VOLL_EUR_KWH:.0f} EUR/kWh")
     print("#" * 78)
@@ -600,7 +600,8 @@ def main():
         r, _ = run_day(agents, tt, markets, dt, lbl, days[lbl])
         results[lbl] = r
 
-    outp = os.path.join("spikes", "option_a_probe_results.json")
+    outp = os.path.join(_HERE, "results", "frontier_model_results.json")
+    os.makedirs(os.path.dirname(outp), exist_ok=True)
     with open(outp, "w") as fh:
         json.dump({"scenario": os.path.basename(SCENARIO), "n_agents": len(agents),
                    "days": {k: str(v) for k, v in days.items()},

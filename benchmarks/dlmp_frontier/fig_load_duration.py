@@ -3,13 +3,13 @@ the eight market designs + the constrained-optimum frontier (gray). Matches the 
 plot_load_duration_curve style. No baked-in title (paper puts it in \\caption{}).
 
 Two modes:
-  abs    (default): |loading| sorted descending          -> spikes/fig_load_duration.pdf
-  signed          : signed loading (import +, export -)   -> spikes/fig_load_duration_signed.pdf
+  abs    (default): |loading| sorted descending          -> figures/fig_load_duration.pdf
+  signed          : signed loading (import +, export -)   -> figures/fig_load_duration_signed.pdf
 Sign convention (verified: res_ext_grid p_mw = -p_lv_mw): POSITIVE = import (winter), NEGATIVE = export
 (summer PV). Frontier feeder flow is already net-import-positive.
 
-Designs from results_paper/<n>/.../res_trafo.csv ; frontier from spikes/<RUN>/series.jsonl (flow_kw).
-Usage: python spikes/fig_load_duration.py [run_year] [abs|signed]
+Designs from results_paper/<n>/.../res_trafo.csv ; frontier from results/<RUN>/series.jsonl (flow_kw).
+Usage: python benchmarks/dlmp_frontier/fig_load_duration.py [run_year] [abs|signed]
 """
 import os, sys, json, glob
 import numpy as np, pandas as pd
@@ -58,7 +58,7 @@ for n in range(1, 9):
     ax.plot(np.arange(len(v)), v, color=DCOL[n], linestyle=LSTYLES[(n - 1) % 4], lw=1.5, alpha=0.75,
             solid_capstyle="round", dash_capstyle="round", zorder=3, label=f"Design {n}")
 ax.plot(np.arange(len(front_ldc)), front_ldc, color=FRONT, lw=3.0, alpha=0.95, zorder=5,
-        solid_capstyle="round", label="Frontier (Option A)")
+        solid_capstyle="round", label="Frontier (DLMP)")
 
 ax.set_xlabel("Hours per year", fontsize=14)
 ax.set_ylabel("Loading Percentage [%]  (import +, export −)" if SIGNED else "Loading Percentage [%]", fontsize=14)
@@ -77,7 +77,7 @@ if SIGNED:
 
 handles = [Line2D([0], [0], color=DCOL[n], linestyle=LSTYLES[(n - 1) % 4], lw=2.4) for n in range(1, 9)]
 handles.append(Line2D([0], [0], color=FRONT, lw=3.0))
-labels = [f"Design {n}" for n in range(1, 9)] + ["Frontier (Option A)"]
+labels = [f"Design {n}" for n in range(1, 9)] + ["Frontier (DLMP)"]
 ax.legend(handles, labels, loc="upper right", ncol=2, frameon=True, framealpha=0.95, edgecolor=EDGE,
           fontsize=13, handlelength=2.8, columnspacing=1.2, labelspacing=0.5)
 

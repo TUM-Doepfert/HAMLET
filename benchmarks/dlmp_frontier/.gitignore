@@ -1,4 +1,4 @@
-# Regenerable outputs — not part of the tracked artifact (regenerate with option_a_run.py / the fig_*.py scripts)
+# Regenerable outputs — not part of the tracked artifact (regenerate with frontier_run.py / the fig_*.py scripts)
 results/
 figures/
 __pycache__/

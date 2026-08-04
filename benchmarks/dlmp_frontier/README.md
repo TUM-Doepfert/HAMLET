@@ -23,18 +23,18 @@ It reuses HAMLET's `Database`, forecaster, and linopy component classes for real
 | Preventive redispatch / PV curtailment | **0.86 MWh / 0** (vs. designs' 20–112 MWh curative) |
 | DLMP `λ = P_DA + μ` | off-peak tracks the day-ahead price; `μ → VOLL` only on shed hours |
 
-Full write-up and derivations: **`OPTION_A_RESULTS.md`**; formulation in the paper appendix `app:benchmark`.
+Full write-up and derivations: **`RESULTS.md`**; formulation in the paper appendix `app:benchmark`.
 
 ## Files
 
 | File | Purpose |
 |---|---|
-| `option_a_probe.py` | physics/model: per-agent linopy build, two-sided transformer coupling, LP relaxation, VOLL, DLMP extraction |
-| `option_a_run.py` | production runner (`MODE=weeks`/`year`), 48 h receding horizon committing 24 h, checkpoint/resume |
+| `frontier_model.py` | physics/model: per-agent linopy build, two-sided transformer coupling, LP relaxation, VOLL, DLMP extraction |
+| `frontier_run.py` | production runner (`MODE=weeks`/`year`), 48 h receding horizon committing 24 h, checkpoint/resume |
 | `plot_frontier_figures.py` | loading box-plot + redispatch bars + KPI table (frontier vs. 8 designs) |
 | `fig_load_duration.py` | load-duration curve, 9 scenarios (`abs` or `signed`) |
 | `fig_dlmp_week.py` | DLMP over a winter binding week (day-ahead vs. flat-price frontier) |
-| `OPTION_A_RESULTS.md` | full paper-ready results write-up (source of truth) |
+| `RESULTS.md` | full paper-ready results write-up (source of truth) |
 | `results/`, `figures/` | regenerable outputs (git-ignored) |
 
 ## Reproduce
@@ -44,10 +44,10 @@ the repo root to `sys.path` themselves, so they resolve `hamlet` and the inputs 
 
 ```bash
 # Full year (writes results/run_year/). ~1–2 days wall-clock; resumable — just rerun to continue.
-PYTHONPATH="$PWD" MODE=year python benchmarks/dlmp_frontier/option_a_run.py
+PYTHONPATH="$PWD" MODE=year python benchmarks/dlmp_frontier/frontier_run.py
 
 # Three representative weeks (winter/shoulder/summer), fast:
-PYTHONPATH="$PWD" MODE=weeks python benchmarks/dlmp_frontier/option_a_run.py
+PYTHONPATH="$PWD" MODE=weeks python benchmarks/dlmp_frontier/frontier_run.py
 
 # Figures (into figures/), after a run exists in results/:
 python benchmarks/dlmp_frontier/plot_frontier_figures.py run_year

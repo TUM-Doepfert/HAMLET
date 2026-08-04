@@ -3,8 +3,8 @@ Top: day-ahead price P_DA, full DLMP lambda = P_DA + mu, congestion mu (transfor
 Bottom: SIGNED transformer loading (import +, export -) for the day-ahead-price frontier AND the
 flat-price frontier over the same week — showing the DA frontier fills the +-100% envelope (arbitrage)
 while the flat-price frontier only hits the cap when the December cold spell physically forces it.
-Data: spikes/run_year/series.jsonl (DA) + spikes/run_year_flat/series.jsonl (flat).
-Usage: python spikes/fig_dlmp_week.py [start yyyy-mm-dd] [end yyyy-mm-dd]
+Data: results/run_year/series.jsonl (DA) + results/run_year_flat/series.jsonl (flat).
+Usage: python benchmarks/dlmp_frontier/fig_dlmp_week.py [start yyyy-mm-dd] [end yyyy-mm-dd]
 """
 import os, sys, json
 import numpy as np

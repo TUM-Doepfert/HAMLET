@@ -146,6 +146,9 @@ results_paper/
 total_balancing_*.csv
 paper_plots/sell.csv
 
+# Generated paper figures (regenerate with paper_plots/*.py)
+paper_plots/figures/
+
 # Claude Code local settings (personal, machine-local)
 .claude/settings.local.json
 
