@@ -23,6 +23,12 @@ import numpy as np
 import pandas as pd
 import polars as pl
 
+# --- run from anywhere: put the repo root (for `hamlet` + input_data/scenarios) on sys.path ---
+_HERE = os.path.dirname(os.path.abspath(__file__))
+REPO = os.path.abspath(os.path.join(_HERE, "..", ".."))
+if REPO not in sys.path:
+    sys.path.insert(0, REPO)
+
 import hamlet.constants as c
 import hamlet.functions as f
 from hamlet.executor.utilities.database.database import Database
@@ -37,7 +43,7 @@ except Exception:
     _PROC = None
 
 # ------------------------------------------------------------------ config
-SCENARIO = os.path.abspath("scenarios/1_centralized_uniform_uniform_false")
+SCENARIO = os.path.join(REPO, "scenarios", "1_centralized_uniform_uniform_false")
 SOLVER = os.environ.get("PROBE_SOLVER", "highs")   # 'highs' or 'gurobi'
 S_RATED = 400_000.0          # 400 kVA transformer, W (DC -> real power); confirmed sn_mva=0.4
 S_UNCON = 1e7                # effectively unconstrained (10 MW >> ~0.5 MW peak; avoids 1e12 bad scaling)
@@ -48,9 +54,12 @@ P_SPILL = 1.0                # load-slack (curtailed/spilled generation) — nea
 VOLL_EUR_KWH = P_UNMET * INT_TO_EUR_KWH
 
 # --- VOLL (Kachirayil et al. 2025, Applied Energy): residential, temporally scaled by SLP ---
-VOLL_2017 = {"low": 7.75, "med": 11.03, "high": 14.01}         # EUR/kWh, their low/med/high German counties
-CPI_2017_2023 = 1.22                                            # German CPI (Destatis 2020=100): 95.9 -> 116.7
-VOLL_2023 = {k: round(v * CPI_2017_2023, 2) for k, v in VOLL_2017.items()}
+# EUR2017/kWh, Kachirayil et al. 2025 (base year 2017, "€2017/kWh"): Prignitz 5th pct / Viersen median /
+# Munich 95th pct (national range 7.19-18.31, pop-weighted mean 11.24).
+VOLL_2017 = {"low": 7.75, "med": 11.03, "high": 14.01}
+# Destatis VPI (2020=100) annual averages, table 61111-0001: 2017 = 96.4 -> 2023 = 116.7 => factor 1.21.
+CPI_2017_2023 = 116.7 / 96.4
+VOLL_2023 = {k: round(v * CPI_2017_2023, 2) for k, v in VOLL_2017.items()}  # -> low 9.38 / med 13.35 / high 16.96
 HEAT_BACKUP_EUR_KWH = 0.10     # unserved HEAT priced at gas-boiler backup fuel, NOT electrical VOLL
 def to_int(eur_kwh):           # EUR/kWh -> internal objective units (EURe7/Wh)
     return eur_kwh / INT_TO_EUR_KWH
@@ -162,6 +171,46 @@ def voll_window_series(slp_df, start, timesteps, dt, voll_base_eur):
     if len(scale) < H:                       # pad at series end if needed
         scale = np.concatenate([scale, np.full(H - len(scale), scale[-1] if len(scale) else 1.0)])
     return pd.Series(to_int(voll_base_eur) * scale, index=timesteps)
+
+
+# ---- wholesale day-ahead price: RAW ENTSO-E DE 2023 day-ahead ---------------------------------------
+# energy_da_raw.csv is the raw ENTSO-E DE 2023 day-ahead price in the retailer CSV format (internal
+# EURe7/Wh, symmetric buy=sell), built from DEU_day-ahead_2023.csv. Verified against the retailer series:
+# energy_price_out = P_DA + 0.1012 (retail energy premium), energy_price_in = P_DA - 0.0130 (feed-in
+# offset). So this is the true wholesale P_DA -- no retail premium, no feed-in offset. Mean 0.095 EUR/kWh.
+WHOLESALE_CSV = os.path.join(REPO, "input_data", "retailers", "electricity", "energy_da_raw.csv")
+
+
+def wholesale_da_hourly():
+    """Raw ENTSO-E DE 2023 day-ahead price P_DA (internal EURe7/Wh), hourly, FLOORED at 0.
+    Floor at 0: the negative-price hours otherwise trigger a non-physical shed (the export penalty at
+    P_DA<0 collapses the LP to feeder=0 + spilled PV + shed firm load; confirmed 208->0 kWh when floored).
+    Flooring also puts the benchmark on the same non-negative footing the designs' consumers face (their
+    consumption price is essentially never negative).
+    Returns pl.DataFrame(timestamp[UTC datetime], p_da[float, internal units])."""
+    df = pd.read_csv(WHOLESALE_CSV)                             # retailer format; energy_price_in = raw DA (internal)
+    df["ts"] = pd.to_datetime(df["timestamp"], unit="s", utc=True).dt.floor("h")
+    s = df.groupby("ts")["energy_price_in"].mean().reset_index()   # 15-min -> hourly (constant within the hour)
+    s.columns = [c.TC_TIMESTAMP, "p_da"]
+    return pl.from_pandas(s).with_columns(pl.col("p_da").cast(pl.Float64).clip(lower_bound=0.0))
+
+
+def inject_wholesale(fc, p_da_df):
+    """Rewrite an agent forecast so the market prices the planner sees are the symmetric wholesale P_DA
+    (import price = export price = P_DA), with grid fees and levies zeroed -> the network enters only as
+    the transformer constraint. Only energy_price_* / grid_market_* / levies_price_* feed the objective
+    (grid_retail_* and balancing_* do not); we leave those untouched."""
+    # join on the per-step delivery time (TC_TIMESTEP), NOT the forecast creation time (TC_TIMESTAMP,
+    # which is constant across a forecast's horizon).
+    ts_dtype = fc.schema[c.TC_TIMESTEP]
+    da = p_da_df.rename({c.TC_TIMESTAMP: c.TC_TIMESTEP}).with_columns(pl.col(c.TC_TIMESTEP).cast(ts_dtype))
+    j = fc.join(da, on=c.TC_TIMESTEP, how="left")
+    j = j.with_columns(pl.col("p_da").fill_null(strategy="forward").fill_null(strategy="backward"))
+    exprs = [pl.col("p_da").alias("energy_price_out"), pl.col("p_da").alias("energy_price_in")]
+    for zc in ("grid_market_out", "grid_market_in", "levies_price_out", "levies_price_in"):
+        if zc in j.columns:
+            exprs.append(pl.lit(0.0).alias(zc))
+    return j.with_columns(exprs).drop("p_da")
 
 
 def elec_demand_kwh(agents, forecasts, dt_h):
@@ -329,22 +378,49 @@ def set_srated(model, s):
     model.constraints["trafo_export"].rhs = float(-s)
 
 
-def solve(model, time_limit=None, solver=None):
-    solver = solver or SOLVER
+def has_solution(model):
+    """True iff the model currently holds a usable primal solution."""
+    try:
+        _ = model.solution
+        return True
+    except Exception:
+        return False
+
+
+def _solve_once(model, solver, time_limit):
     if solver == "gurobi":
         opts = {"OutputFlag": 0, "LogToConsole": 0}
         if time_limit is not None:
             opts["TimeLimit"] = time_limit
-    else:  # highs default (simplex for this LP) — reliably returns constraint duals (IPM's duals were
-           # intermittently absent here). Speed varies with LP degeneracy / machine load; correctness first.
+    else:  # highs simplex — reliable duals; speed varies with degeneracy / machine load
         opts = {"output_flag": False}
         if time_limit is not None:
             opts["time_limit"] = time_limit
     with open(os.devnull, "w") as dn, contextlib.redirect_stdout(dn), contextlib.redirect_stderr(dn):
         try:
-            status = model.solve(solver_name=solver, io_api="direct", **opts)  # in-memory, avoids LP-file IO
+            return model.solve(solver_name=solver, io_api="direct", **opts)   # in-memory, avoids LP-file IO
         except Exception:
-            status = model.solve(solver_name=solver, **opts)
+            try:
+                return model.solve(solver_name=solver, **opts)
+            except Exception as e:
+                return ("error", type(e).__name__)
+
+
+def solve(model, time_limit=None, solver=None):
+    """Robust solve: try the requested solver; if it fails to produce a usable solution, fall back to the
+    other solver (HiGHS<->Gurobi, both licensed and shown to agree). Prevents a single bad HiGHS solve
+    from killing a long run. Returns the status of the solver that produced a solution (else the last)."""
+    order = [solver or SOLVER]
+    for alt in ("gurobi", "highs"):
+        if alt not in order:
+            order.append(alt)
+    status = None
+    for slv in order:
+        status = _solve_once(model, slv, time_limit)
+        if has_solution(model):
+            if slv != order[0]:
+                print(f"  NOTE: {order[0]} produced no solution -> fell back to {slv}", flush=True)
+            return status
     return status
 
 

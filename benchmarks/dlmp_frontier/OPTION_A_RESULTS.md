@@ -5,38 +5,48 @@
 LP relaxation. **Code:** [`option_a_run.py`](option_a_run.py), physics in
 [`option_a_probe.py`](option_a_probe.py).
 
-**Status:** 3 representative weeks **complete** and full year **complete** (364/365 days; only the
-Dec-31 window was dropped by a year-end lookahead edge case, now fixed — it contributes ~0 to EENS as
-all shedding is the early-December cold spell). Data in `spikes/run_weeks/`, `spikes/run_year/`.
+**Status:** full year **complete** (365/365 days) and 3 representative weeks complete. **Energy priced
+at the raw ENTSO-E DE 2023 day-ahead price** (symmetric, no retail premium / feed-in offset / grid fee;
+floored at 0 — the ≈301 negative-price hours otherwise trigger a non-physical shed), VOLL median
+**13.35 €/kWh** (Kachirayil 2025 × CPI 1.21). Data in `spikes/run_year/` (DA), `spikes/run_year_flat/`
+(flat-price reference). Runtime ~26.7 h (HiGHS simplex, Gurobi fallback on solve failures; checkpoint/
+resume across restarts).
 
 ---
 
-## Results — full year 2023 (headline)
+## Results — full year 2023 (headline, day-ahead price)
 
 | Metric | Annual value |
 |---|---|
-| **EENS** (unserved firm electrical energy) | **0.49 MWh/yr (493 kWh)** = **0.033 %** of 1,506 MWh demand |
-| **LOLE** (hours/year with unserved energy) | **7 h/yr** — shedding on only **2 days** (the early-Dec cold spell) |
+| **EENS** (unserved firm electrical energy) | **0.86 MWh/yr (864 kWh)** = **0.057 %** of 1,506 MWh demand |
+| **LOLE** (hours/year with unserved energy) | **9 h/yr** (early-December cold spell) |
 | unserved heat · EV-target miss · PV curtailment | 0 · 0 · 0 |
-| **Cost premium of security** (constrained − unconstrained) | **€3,451/yr** |
-| Transformer binding | **218 h/yr across 39 days** — but almost all *pure congestion* (median DLMP **0.005 €/kWh**); firm-load shedding occurs only on the 2 coldest days |
-| **DLMP** | 0 off-peak; ~0.005 €/kWh median congestion; VOLL-pinned to **8.79 €/kWh** on shed hours; summer export pinned at −400 kW with DLMP ≈ 0 |
+| **Cost premium of security** (constrained − unconstrained) | **€37,886/yr** |
+| Transformer loading | feeder **at the cap (100 %) for 4,497 h/yr (51 %)** — the day-ahead price drives synchronized cheap-hour charging; of these, **4,292 h (49 %) carry a nonzero DLMP** (priced congestion; import 2,781 / export 1,511), the rest sit at the cap with μ≈0 |
+| **DLMP** `λ = P_DA + μ` | off-peak λ **tracks the day-ahead price** (~0.10 €/kWh); congestion μ rises to the (night-scaled) VOLL, **max λ 9.06 €/kWh** at binding-import hours; export-binding gives **negative μ (to −0.38 €/kWh)**, pricing summer PV down |
 | Peak import / export | 400 / −400 kW (held at the cap by construction) |
 
-**Reading:** under best-achievable central coordination, the 400 kW transformer can be hard-secured
-for essentially the entire year — the firm demand it *cannot* host is only **493 kWh (0.033 %)**,
-concentrated in a single December cold spell (7 loss-of-load hours), at a security cost of €3,451/yr.
-The feeder is at its limit for 218 h/yr, but the flexibility (battery/EV/heat-store) absorbs almost
-all of it as priced congestion; actual unserved firm load is a rare, deep-winter event. **This 493
-kWh/yr is a lower bound on the firm demand requiring grid reinforcement** — the price-based designs,
-lacking a hard constraint, instead incur transformer *overloads* they never curtail. Runtime: ~27 h
-(mean 270 s/committed day; HiGHS simplex).
+**Reading:** under a real day-ahead price, the constrained central optimum still **hard-secures** the
+400 kW feeder for essentially the whole year — peak ≤100 % every hour, only **864 kWh (0.057 %)** of
+firm demand unhostable (9 loss-of-load hours in the December cold spell). But the day-ahead price
+creates genuine **energy-vs-capacity tension**: the *unconstrained* optimum would arbitrage flexible
+load hard into cheap hours, and respecting the transformer forgoes that — so the **security premium is
+€37,886/yr** and the feeder binds **4,292 h/yr** (≈49 % of hours). The DLMP now varies with the
+day-ahead price off-peak and spikes to VOLL only when firm load is actually shed. Even the cooperative
+optimum is pulled toward cheap-hour synchronization — the paper's thesis — but the hard constraint
+converts that into *priced congestion*, not the 149–435 % overloads the price-based designs incur.
+
+**One-line diff vs. flat-price run** (`run_year_flat`): **what moved a lot** — premium €3,451 → **€37,886
+(~11×)**, binding hours 218 → **4,292 (~20×)**, DLMP now genuinely time-varying (was flat 0/VOLL);
+**what moved moderately** — EENS 493 → **864 kWh (+75 %)**, LOLE 7 → **9 h**; **what held** — peak
+≤100 %, time>100 % = 0, PV curtailment 0, and the qualitative securability result. The flat price had
+hidden the real cost of the capacity constraint.
 
 ### Policy statement: shed or reinforce
 
 The feeder can be hard-secured for the whole year either way:
 
-> **Shed ~0.49 MWh/yr (0.033 % of demand), *or* reinforce the transformer by ~120–155 kW (to ~520–555 kW).**
+> **Shed ~0.86 MWh/yr (0.057 % of demand), *or* reinforce the transformer by ~120–155 kW (to ~520–555 kW).**
 
 The upper bound, **155 kW**, is anchored on the **trajectory-independent firm peak of 555 kW** =
 `max(inflexible load + heat-pump electricity)` over the year — the electrical demand that cannot be
@@ -44,7 +54,7 @@ shifted or shed; a transformer at 555 kW hosts it even with *zero* flexibility a
 bound (~120 kW) reflects the flexibility that is realistically available at the peak (the cold-day
 shed peak was ~120 kW). Either figure is a small, tangible reinforcement.
 
-**Nature of the shed (state explicitly).** The annual 0.49 MWh is an **event-driven, trajectory-sensitive**
+**Nature of the shed (state explicitly).** The annual 0.86 MWh is an **event-driven, trajectory-sensitive**
 quantity: it arises only because a **sustained late-autumn storage depletion** left the batteries/heat-
 stores low when the Dec 2–3 cold snap hit. A fresh-warmup window enters December with headroom and sheds
 nothing. So the **magnitude is weather-year-specific**, whereas the **qualitative result (the feeder is
@@ -59,7 +69,7 @@ Grid KPIs in the paper's own terms (transformer loading distribution + redispatc
 computed from each design's `res_trafo.csv`; the redispatch split (demand-reduction = import/winter
 relief, PV-curtailment = export/summer relief) reproduces the paper's stated D4→D7/D8 deltas
 (5.9 / 4.2 MWh), confirming the method. The **frontier holds peak loading = 100 % by construction**;
-its "redispatch" is the *minimum* preventive redispatch (0.49 MWh shed, 0 curtailment — the surplus
+its "redispatch" is the *minimum* preventive redispatch (0.86 MWh shed, 0 curtailment — the surplus
 is stored, not spilled).
 
 | Design | Peak | Median | Operational¹ | Time >100 % | Redispatch demand-red.² | Redispatch PV-curt.² | **Total redispatch** | Unserved firm load |
@@ -72,23 +82,27 @@ is stored, not spilled).
 | 6 — + dynamic grid fee | 434 % | 29 % | 118 % | 6.5 % | 67.7 | 1.5 | **69.2 MWh** | 0 |
 | 7 — LEM (levels) | 280 % | 21 % | 116 % | 6.1 % | 62.5 | 1.6 | **64.1 MWh** | 0 |
 | 8 — LEM (dynamic fee) | 289 % | 22 % | 116 % | 6.3 % | 63.8 | 2.0 | **65.8 MWh** | 0 |
-| **Frontier (Option A)** | **100 %** | 31 % | 95 % | **0 %** | **0.49** | **0** | **0.49 MWh** | **0.49 MWh + €3,451/yr** |
+| **Frontier (Option A)** | **100 %** | 100 % | 100 % | **0 %** | **0.86** | **0** | **0.86 MWh** | **0.86 MWh + €37,886/yr** |
 
-¹ Operational = mean loading of the 10 % highest |transformer flows| (paper definition). Redispatch in MWh/yr.
+¹ Operational = **mean loading of the 10 % highest |transformer flows|** (paper caption definition).
+Redispatch in MWh/yr. Frontier median = operational = 100 % under the day-ahead price: the feeder sits
+*at* the cap **51 % of the year** (4,497 h — hence the median is exactly 100 %; ~49 % of those carry a
+nonzero DLMP) but is never driven above it. NB: the paper's *figure* legend labels this "q=0.90" and plots the 90th-percentile (~89 %);
+the figure/legend and this caption disagree — worth reconciling in the paper (use the mean here per the caption).
 ² Direction verified from `p_lv_mw`: the overload hours are winter overnight import (p_lv<0, Jan/Feb/Nov/Dec, synchronized charging) → demand-reduction; summer midday export (p_lv>0, May–Sep, PV) → curtailment.
 
 **The complexity–performance paradox, quantified.** Every price-based design secures "zero unserved
 energy" only by silently overloading the 400 kVA transformer to **149–435 % of rating for 4.6–8.1 %
 of the year**, which would require **20–112 MWh/yr of curative redispatch** to relieve. The
-capacity-constrained optimum instead holds the feeder at **≤100 % every hour** with just **0.49 MWh/yr
-of preventive redispatch**, at a security premium of **€3,451/yr**. The gap between the designs'
-20–112 MWh and the frontier's 0.49 MWh is the *coordination waste*: redispatch that better coordination
+capacity-constrained optimum instead holds the feeder at **≤100 % every hour** with just **0.86 MWh/yr
+of preventive redispatch**, at a security premium of **€37,886/yr**. The gap between the designs'
+20–112 MWh and the frontier's 0.86 MWh is the *coordination waste*: redispatch that better coordination
 eliminates. The redispatch is dominated by **winter demand-reduction from synchronized charging**
 (demand-reduction 16–110 MWh vs PV-curtailment only 1.5–4.3 MWh) — and the dynamic-price designs (3–6)
 are the **worst** (peaks to 435 %, 68–110 MWh demand-reduction), because global price signals
 **synchronize** the flexible fleet into the same low-price overnight hours, the exact paradox the paper
-argues. The frontier reduces this winter demand-reduction to **0.49 MWh** (firm-load shedding on 2
-deep-winter days) and the small PV-curtailment to **0**.
+argues. The frontier reduces this winter demand-reduction to **0.86 MWh** (firm-load shedding in the
+December cold spell) and the small PV-curtailment to **0**.
 
 ---
 
@@ -107,9 +121,10 @@ over a 48 h **receding horizon** committed one day at a time (storage state carr
 matching the designs' 24 h MPC horizon while avoiding end-of-horizon storage-draining. Unserved firm
 load — **electrical and heat alike** — is penalised at the temporally-scaled residential
 value-of-lost-load of Kachirayil et al. (2025), `VOLLₜ = VOLL · SLPₜ/SLP̄` (Eq. 2), with
-`VOLL = 11.03 €/kWh` (German median, €2017; 13.46 €/kWh inflated to €2023 at +22 % CPI) and `SLPₜ`
-the aggregate residential load profile; unserved-energy results are reported across their
-7.75/11.03/14.01 €/kWh county band. Heat is firm (these are all-electric heat-pump homes with no gas
+`VOLL = 11.03 €/kWh` (German median, €2017; **13.35 €/kWh** inflated to €2023 at **+21 % CPI**, Destatis
+VPI 2020=100: 96.4→116.7) and `SLPₜ` the aggregate residential load profile; unserved-energy results are
+reported across their €2017 county band 7.75/11.03/14.01 (€2023: **9.38/13.35/16.96**). Heat is firm
+(these are all-electric heat-pump homes with no gas
 boiler), so it can only be served by grid electricity through the heat pump.
 
 ---
@@ -196,21 +211,23 @@ firm load. Populate against the eight designs' peak-loading / overload-hours KPI
    tariff, so serving is always cheaper than cutting). **Only the € premium scales with VOLL**
    (~linearly: 1.91× for a 1.81× VOLL increase). So the EENS/LOLE headline does not depend on the VOLL
    assumption.
-   *Trajectory note:* the annual 0.49 MWh shed is also storage-state-sensitive — it appears only because
+   *Trajectory note:* the annual 0.86 MWh shed is also storage-state-sensitive — it appears only because
    the storage was depleted by a preceding late-autumn cold period when the Dec 2–3 snap hit; a
    fresh-warmup window enters December with headroom and sheds nothing. This makes the unserved energy a
    rare multi-day-depletion event, reinforcing that the feeder is essentially securable.
 5. **Runtime.** ~280 s per committed day (48 h LP; HiGHS simplex; machine-load-sensitive) ⇒ full year
    ≈ 28 h. IPM is faster but returned duals unreliably, so simplex is used for the DLMP.
 
-### Premium decomposition (reconciles the naïve arithmetic)
+### Premium decomposition (day-ahead price)
 
-`490 kWh × 13.46 €/kWh ≈ €6,600` overstates the premium because VOLL is **temporally scaled** and the
-shedding is overnight (low SLP). The exact decomposition:
-
-**€3,451/yr = €4,023 (VOLL-on-shed) − €572 (operational energy savings)**, where
-VOLL-on-shed = `Σₜ VOLLₜ·shedₜ` = 493 kWh × **8.16 €/kWh effective** (the shed-hour-weighted VOLL, not
-the flat 13.46), and the constrained optimum's forced load-shifting *lowers* the energy bill by €572.
+**€37,886/yr = €31,011 (foregone energy arbitrage) + €6,875 (VOLL-on-shed).** The premium is now
+**dominated (82 %) by the arbitrage the transformer *prevents***, not by lost load: the unconstrained
+optimum shifts flexible load hard into cheap day-ahead hours, and respecting the 400 kW cap forgoes
+€31,011 of that. VOLL-on-shed = `Σₜ VOLLₜ·shedₜ` = 864 kWh × **7.96 €/kWh effective** (shed-hour-weighted,
+night-scaled — the December shed is overnight, where SLP and hence VOLLₜ are low). Only this €6,875 part
+scales with the VOLL assumption; the €31,011 arbitrage part does not — so the premium is **less
+VOLL-sensitive** than under the flat price. *(Flat-price reference: €3,451 = €4,023 VOLL-on-shed −
+€572 reshuffle saving — no arbitrage term, because a flat price offers nothing to arbitrage.)*
 
 ### Flexibility mechanisms (verified from the dispatch; there is no V2G)
 

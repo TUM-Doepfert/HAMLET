@@ -20,8 +20,15 @@ import numpy as np
 import pandas as pd
 import polars as pl
 
+# --- run from anywhere: repo root (for `hamlet`) + this dir (for option_a_probe) on sys.path ---
+_HERE = os.path.dirname(os.path.abspath(__file__))
+REPO = os.path.abspath(os.path.join(_HERE, "..", ".."))
+for _p in (REPO, _HERE):
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
+
 import hamlet.constants as c
-import spikes.option_a_probe as P
+import option_a_probe as P
 
 MODE = os.environ.get("MODE", "weeks")
 SOLVER = os.environ.get("PROBE_SOLVER", "highs")
@@ -29,7 +36,8 @@ HORIZON_DAYS = int(os.environ.get("HORIZON_DAYS", "2"))   # receding horizon: so
 VOLL_YEAR = os.environ.get("VOLL_YEAR", "2023")          # report basis (also compute 2017)
 VOLL_LEVEL = os.environ.get("VOLL_LEVEL", "med")
 UNMET_H_KWH = 1.0                                         # per-hour feeder unserved threshold for LOLE
-OUTDIR = os.path.join("spikes", f"run_{MODE}")
+MAX_DAYS = int(os.environ.get("MAX_DAYS", "0"))          # 0 = no limit; >0 caps committed days (resume test)
+OUTDIR = os.path.join(_HERE, "results", f"run_{MODE}")
 os.makedirs(OUTDIR, exist_ok=True)
 
 VOLL_BASE = (P.VOLL_2023 if VOLL_YEAR == "2023" else P.VOLL_2017)[VOLL_LEVEL]
@@ -121,11 +129,14 @@ def extract_solution(model, H):
     return dict(net_cost=net_cost, feeder=feeder, ue=ue, uh=uh, ev=ev, spill=spill)
 
 
-def solve_day(model, agents, markets, dt_h, storages, voll_series, H, commit, voll_base_eur):
+def solve_day(model, agents, markets, dt_h, storages, voll_series, H, commit, voll_base_eur, p_da_eur=None):
     """Receding horizon: solve the H-step window, but record metrics/costs for the first `commit`
     steps only (the committed day). SoC carried from step commit-1. Total cost = committed energy
-    cost + VOLL_t * committed unserved (so it matches the DLMP the constraint's dual reports)."""
+    cost + VOLL_t * committed unserved (so it matches the DLMP the constraint's dual reports).
+    p_da_eur: committed-window wholesale price (EUR/kWh) so the FULL DLMP lambda = P_DA + mu is
+    reported alongside the congestion-only component mu (the transformer dual)."""
     voll_eur = voll_series.to_numpy()[:commit] * P.INT_TO_EUR_KWH       # VOLL_t EUR/kWh, committed hours
+    p_da = (np.asarray(p_da_eur, dtype=float)[:commit] if p_da_eur is not None else np.zeros(commit))
     conv = dt_h / 1000.0                                                # W -> kWh per step
 
     def committed(ex):
@@ -148,12 +159,18 @@ def solve_day(model, agents, markets, dt_h, storages, voll_series, H, commit, vo
     voll_cost = float((voll_eur * ue_h).sum() + (voll_eur * cm["uh"]).sum() + voll_base_eur * ev_miss)
     total_con = energy_con + voll_cost
     end_soc = read_end_soc(model, storages, idx=commit - 1)
+    lam_full = lam + p_da                              # full DLMP lambda = P_DA + mu (congestion)
     binding = int(np.sum(np.abs(lam) > 1e-4))
     lole_h = int(np.sum(ue_h > UNMET_H_KWH))
     shed_mask = ue_h > UNMET_H_KWH
     cong_mask = (np.abs(lam) > 1e-4) & (~shed_mask)
     dlmp_cong = float(np.nanmax(np.abs(lam[cong_mask]))) if cong_mask.any() else 0.0
     dlmp_cong_med = float(np.nanmedian(np.abs(lam[cong_mask]))) if cong_mask.any() else 0.0
+    imp_bind = (lam > 1e-4)                             # import-binding: positive congestion
+    exp_bind = (lam < -1e-4)                            # export-binding: negative congestion (PV curt.)
+    dlmp_full_max = float(np.nanmax(lam_full)) if len(lam_full) else 0.0   # ~VOLL at binding import
+    dlmp_full_min = float(np.nanmin(lam_full)) if len(lam_full) else 0.0   # below P_DA at export bind
+    dlmp_cong_min = float(np.nanmin(lam)) if len(lam) else 0.0             # most-negative mu (export)
     if binding:
         P.set_srated(model, P.S_UNCON)
         P.solve(model, solver=SOLVER)
@@ -163,10 +180,13 @@ def solve_day(model, agents, markets, dt_h, storages, voll_series, H, commit, vo
         total_uncon, energy_uncon = total_con, energy_con
     rec = dict(energy_con=energy_con, energy_uncon=energy_uncon, total_con=total_con, total_uncon=total_uncon,
                premium=total_con - total_uncon, dlmp_max=float(np.nanmax(np.abs(lam))),
-               dlmp_cong_max=dlmp_cong, dlmp_cong_med=dlmp_cong_med, binding_h=binding, lole_h=lole_h,
+               dlmp_cong_max=dlmp_cong, dlmp_cong_med=dlmp_cong_med, dlmp_cong_min=dlmp_cong_min,
+               dlmp_full_max=dlmp_full_max, dlmp_full_min=dlmp_full_min,
+               p_da_min=float(np.nanmin(p_da)), p_da_max=float(np.nanmax(p_da)), p_da_mean=float(np.nanmean(p_da)),
+               binding_h=binding, imp_bind_h=int(imp_bind.sum()), exp_bind_h=int(exp_bind.sum()), lole_h=lole_h,
                unmet_el=unmet_el, unmet_ht=unmet_ht, ev_miss=ev_miss, spill_el=spill_el,
                peak_import_kw=float(np.nanmax(flow)) / 1000, peak_export_kw=float(np.nanmin(flow)) / 1000)
-    return rec, lam, flow, end_soc
+    return rec, lam_full, lam, flow, end_soc
 
 
 def window_starts_weeks(agents, tt):
@@ -190,7 +210,10 @@ def main():
     dt_h = dt.total_seconds() / 3600.0
     slp = P.slp_scale_profile(agents)
     voll_base_int = P.to_int(VOLL_BASE)
+    da = P.wholesale_da_hourly()                        # symmetric wholesale P_DA (ENTSO-E 2023, Design-3 series)
     print(f"MODE={MODE} solver={SOLVER} | VOLL {VOLL_LEVEL} {VOLL_YEAR} = {VOLL_BASE} EUR/kWh (firm heat) | dt={dt}")
+    print(f"wholesale P_DA: mean {da['p_da'].mean()*P.INT_TO_EUR_KWH:.4f} min {da['p_da'].min()*P.INT_TO_EUR_KWH:.4f} "
+          f"max {da['p_da'].max()*P.INT_TO_EUR_KWH:.4f} EUR/kWh (symmetric, grid+levies=0)")
 
     if MODE == "weeks":
         seqs, days = window_starts_weeks(agents, tt)
@@ -205,21 +228,40 @@ def main():
 
     csv_path = os.path.join(OUTDIR, "summary.csv")
     jl_path = os.path.join(OUTDIR, "series.jsonl")
-    cf = open(csv_path, "w", newline=""); jf = open(jl_path, "w"); w = None
-    all_recs = []
-    demand_kwh = 0.0
+    ckpt_path = os.path.join(OUTDIR, "checkpoint.json")
+    resume = json.load(open(ckpt_path)) if os.path.exists(ckpt_path) else None
+    if resume:
+        print(f"RESUMING: done through plan_idx={resume['plan_idx']} day_idx={resume['day_idx']}; "
+              f"demand so far {resume['demand_kwh']:.0f} kWh", flush=True)
+        cf = open(csv_path, "a", newline=""); jf = open(jl_path, "a")
+        with open(csv_path) as _hf:
+            w = csv.DictWriter(cf, fieldnames=next(csv.reader(_hf)))
+        demand_kwh = resume["demand_kwh"]
+    else:
+        cf = open(csv_path, "w", newline=""); jf = open(jl_path, "w"); w = None
+        demand_kwh = 0.0
     mode_times = {"update": [], "rebuild": []}
+    done = 0; stop = False
 
-    for label, starts, mode in plan:
-        soc = initial_soc(agents)                     # each week/year starts at plants.json init SoC
+    for p_idx, (label, starts, mode) in enumerate(plan):
+        if resume and p_idx < resume["plan_idx"]:      # this plan segment already fully done
+            continue
+        if resume and p_idx == resume["plan_idx"]:     # restore carried SoC at the resume point
+            soc = {aid: {pid: float(v) for pid, v in d.items()} for aid, d in resume["soc"].items()}
+        else:
+            soc = initial_soc(agents)                  # each week/year starts at plants.json init SoC
         model = None; storages = None
         for i, start in enumerate(starts):
+            if resume and p_idx == resume["plan_idx"] and i <= resume["day_idx"]:
+                continue                               # already committed in a previous run
             ti = time.time()
-            fc = {aid: make_forecast_window(adb, tt, start, HORIZON_DAYS) for aid, adb in agents.items()}
+            fc = {aid: P.inject_wholesale(make_forecast_window(adb, tt, start, HORIZON_DAYS), da)
+                  for aid, adb in agents.items()}
             H = next(iter(fc.values())).height                 # e.g. 48 (2 days), or 24 for the last day
             commit = int(round(pd.Timedelta(days=1) / dt))     # steps per day = 24; commit one day
             ts = pd.Index(range(H), name=f"{c.TC_TIMESTEP}s")
             vs = P.voll_window_series(slp, start, ts, dt, VOLL_BASE)
+            p_da_eur = next(iter(fc.values()))["energy_price_in"].to_numpy().astype(float) * P.INT_TO_EUR_KWH
             fc_commit = {aid: f.head(commit) for aid, f in fc.items()}   # committed-day demand only
             demand_kwh += P.elec_demand_kwh(agents, fc_commit, dt_h)
             if mode == "rebuild" or model is None:
@@ -228,7 +270,8 @@ def main():
                 storages = bk["storages"]
             else:
                 update_model(model, agents, markets, fc, dt, ts, soc, vs, voll_base_int)
-            rec, lam, flow, end = solve_day(model, agents, markets, dt_h, storages, vs, H, commit, VOLL_BASE)
+            rec, lam_full, lam_cong, flow, end = solve_day(model, agents, markets, dt_h, storages, vs, H,
+                                                           commit, VOLL_BASE, p_da_eur=p_da_eur)
             soc = end
             sec = time.time() - ti
             mode_times[mode].append(sec)
@@ -237,13 +280,26 @@ def main():
                 w = csv.DictWriter(cf, fieldnames=list(row.keys())); w.writeheader()
             w.writerow(row); cf.flush()
             jf.write(json.dumps({"week": label, "date": str(start)[:10],
-                                 "dlmp": [round(float(x), 4) for x in lam],
+                                 "dlmp_full": [round(float(x), 4) for x in lam_full],   # lambda = P_DA + mu
+                                 "dlmp_cong": [round(float(x), 4) for x in lam_cong],    # mu (transformer dual)
+                                 "p_da": [round(float(x), 4) for x in p_da_eur[:commit]],
                                  "flow_kw": [round(float(x) / 1000, 1) for x in flow]}) + "\n"); jf.flush()
-            all_recs.append(row)
-            print(f"  [{label} d{i} {str(start)[:10]} {mode}] DLMP max {rec['dlmp_max']:+.2f} cong {rec['dlmp_cong_max']:.3f}"
+            print(f"  [{label} d{i} {str(start)[:10]} {mode}] DLMP full max {rec['dlmp_full_max']:+.2f} "
+                  f"cong {rec['dlmp_cong_max']:.3f} (exp {rec['exp_bind_h']}h) | P_DA {rec['p_da_min']:+.3f}..{rec['p_da_max']:+.3f}"
                   f" | unmet_el {rec['unmet_el']:.0f} kWh | bind {rec['binding_h']}h lole {rec['lole_h']}h"
                   f" | peak {rec['peak_import_kw']:.0f}/{rec['peak_export_kw']:.0f} kW | {sec:.0f}s", flush=True)
+            # checkpoint (atomic): end-of-day SoC (= start of next day) + progress, so a crash resumes here
+            tmp = ckpt_path + ".tmp"
+            json.dump({"plan_idx": p_idx, "day_idx": i, "soc": soc, "demand_kwh": demand_kwh}, open(tmp, "w"))
+            os.replace(tmp, ckpt_path)
+            done += 1
+            if MAX_DAYS and done >= MAX_DAYS:
+                print(f"MAX_DAYS={MAX_DAYS} reached -> stopping (resumable)", flush=True); stop = True; break
+        if stop:
+            break
     cf.close(); jf.close()
+    if not stop and os.path.exists(ckpt_path):
+        os.remove(ckpt_path)                          # completed fully -> clear checkpoint so a re-run starts fresh
 
     # ---- aggregate ----
     df = pl.read_csv(csv_path)
@@ -252,8 +308,10 @@ def main():
         return dict(days=d.height, eens_kwh=float(d["unmet_el"].sum()), unmet_ht_kwh=float(d["unmet_ht"].sum()),
                     ev_miss_kwh=float(d["ev_miss"].sum()), pv_curt_kwh=float(d["spill_el"].sum()),
                     premium_eur=float(d["premium"].sum()), lole_h=int(d["lole_h"].sum()),
-                    binding_h=int(d["binding_h"].sum()), dlmp_max=float(d["dlmp_max"].max()),
-                    dlmp_cong_max=float(d["dlmp_cong_max"].max()),
+                    binding_h=int(d["binding_h"].sum()), imp_bind_h=int(d["imp_bind_h"].sum()),
+                    exp_bind_h=int(d["exp_bind_h"].sum()), dlmp_max=float(d["dlmp_max"].max()),
+                    dlmp_full_max=float(d["dlmp_full_max"].max()), dlmp_full_min=float(d["dlmp_full_min"].min()),
+                    dlmp_cong_max=float(d["dlmp_cong_max"].max()), dlmp_cong_min=float(d["dlmp_cong_min"].min()),
                     dlmp_cong_med=float(d.filter(pl.col("dlmp_cong_med") > 0)["dlmp_cong_med"].median() or 0.0),
                     peak_import_kw=float(d["peak_import_kw"].max()), peak_export_kw=float(d["peak_export_kw"].min()))
     weeks = {lbl: per_week(lbl) for lbl in df["week"].unique().to_list()}
@@ -266,10 +324,17 @@ def main():
         ev_miss_kwh=float(df["ev_miss"].sum()), pv_curtail_kwh=float(df["spill_el"].sum()),
         redispatch_kwh=float(df["unmet_el"].sum()) + float(df["spill_el"].sum()),
         cost_premium_eur=float(df["premium"].sum()), lole_h=int(df["lole_h"].sum()),
-        total_binding_h=int(df["binding_h"].sum()), days_run=df.height,
+        total_binding_h=int(df["binding_h"].sum()), imp_bind_h=int(df["imp_bind_h"].sum()),
+        exp_bind_h=int(df["exp_bind_h"].sum()), days_run=df.height,
+        wholesale={"symmetric_P_DA": True, "source": "energy_3.csv energy_price_in (ENTSO-E 2023)",
+                   "mean_eur_kwh": float(da["p_da"].mean()) * P.INT_TO_EUR_KWH,
+                   "min_eur_kwh": float(da["p_da"].min()) * P.INT_TO_EUR_KWH,
+                   "max_eur_kwh": float(da["p_da"].max()) * P.INT_TO_EUR_KWH},
         elec_demand_run_kwh=demand_kwh, annual_elec_demand_kwh=ann_demand,
         eens_pct_of_run=100 * float(df["unmet_el"].sum()) / demand_kwh if demand_kwh else 0.0,
-        dlmp_max=float(df["dlmp_max"].max()), weeks=weeks,
+        dlmp_max=float(df["dlmp_max"].max()), dlmp_full_max=float(df["dlmp_full_max"].max()),
+        dlmp_full_min=float(df["dlmp_full_min"].min()), dlmp_cong_min=float(df["dlmp_cong_min"].min()),
+        weeks=weeks,
         mean_solve_update_s=float(np.mean(mode_times["update"])) if mode_times["update"] else None,
         mean_solve_rebuild_s=float(np.mean(mode_times["rebuild"])) if mode_times["rebuild"] else None,
         wall_clock_min=(time.time() - t0) / 60,
