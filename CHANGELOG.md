@@ -9,6 +9,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 ---
 
 ## [Unreleased]
+### Added
+- Added a network-aware DLMP frontier benchmark (capacity-constrained central optimum) under `benchmarks/dlmp_frontier/`: a standalone social-planner LP over the 400 kVA Forchheim feeder whose transformer-constraint dual yields the distribution locational marginal price (DLMP). Reuses HAMLET's database, forecaster, and linopy components but bypasses the executor. Companion to Doepfert et al. (2026).
+- Added a `set_and_forget` flag to the EV `charging_scheme` config that selects Design 1's fixed charge-to-min-SoC real-time control from configuration, replacing the previous manual source edits.
+### Changed
+- Relocated the Option A benchmark from `spikes/` to `benchmarks/dlmp_frontier/` (physics/runner/figure scripts + README); regenerable results and figures are git-ignored.
+### Fixed
+- Design 1 is now reproducible from its config alone: removed the `input()` gate in `configs/run_1.py` and the comment-in/comment-out toggle in the RTC EV component (`hamlet/executor/utilities/controller/rtc/optim/linopy/components.py`).
 
 ## [Version 1.2.0] - 2025-07-29
 ### Added

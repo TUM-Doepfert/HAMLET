@@ -10,6 +10,7 @@ An open-source tool for the agent-based development and testing of energy market
 > This branch is the frozen code release for Doepfert et al. (2026), *The complexity-performance paradox in electricity market design: An agent-based benchmark of eight competing architectures*.
 >
 > - Run configs for the eight market designs: `configs/1_centralized_uniform_uniform_false/` through `configs/8_decentralized_levels_dynamic_true/`
+> - Network-aware DLMP frontier benchmark (capacity-constrained central optimum): `benchmarks/dlmp_frontier/`
 > - Replication data (inputs + per-design results): Zenodo DOI 10.5281/zenodo.20407556
 > - For ongoing HAMLET development, switch to `main`.
 
